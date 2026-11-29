@@ -13,13 +13,14 @@
 		'input[name=categories]'
 	);
 	const typesList = document.querySelectorAll( 'input[name=types]' );
-	const templates = {};
+	const report = document.getElementById( 'plugin-check__report' );
 
 	// Return early if the elements cannot be found on the page.
 	if (
 		! checkItButton ||
 		! pluginsList ||
 		! resultsContainer ||
+		! report ||
 		! exportContainer ||
 		! spinner ||
 		! clientError ||
@@ -30,11 +31,20 @@
 		return;
 	}
 
+	const summary = document.getElementById( 'plugin-check__summary' );
+	const summaryTitle = document.getElementById(
+		'plugin-check__summary-title'
+	);
+	const summaryMeta = document.getElementById( 'plugin-check__summary-meta' );
+	const falsePositivesContainer = document.getElementById(
+		'plugin-check__false-positives-container'
+	);
 	const optionsDetails = document.getElementById( 'plugin-check__options' );
 	const optionsSummary = document.getElementById(
 		'plugin-check__options-summary'
 	);
-	const { __ } = wp.i18n;
+	const templates = {};
+	const { __, _n, sprintf } = wp.i18n;
 
 	let aggregatedResults = createEmptyAggregatedResults();
 	let falsePositiveResults = createEmptyAggregatedResults();
@@ -143,6 +153,8 @@
 		if ( optionsDetails ) {
 			optionsDetails.open = false;
 		}
+		lastRunCategories = getSelectedLabels( categoriesList );
+		showRunningReport();
 		checkItButton.disabled = true;
 		pluginsList.disabled = true;
 		spinner.classList.add( 'is-active' );
@@ -229,10 +241,13 @@
 	function resetResults() {
 		// Empty the results container.
 		resultsContainer.textContent = '';
+		falsePositivesContainer.textContent = '';
 		exportContainer.innerHTML = '';
 		exportContainer.classList.add( 'is-hidden' );
 		resetAggregatedResults();
+		resetReportState();
 		checksCompleted = false;
+		report.hidden = true;
 	}
 
 	/**
@@ -833,7 +848,8 @@
 					isSuccessMessage = false;
 				}
 				mergeAggregatedResults( results );
-				renderResults( results );
+				setRunningProgress( i + 1, checks.length );
+				renderReport();
 
 				// Collect AI stats across checks.
 				if ( results.ai_stats ) {
@@ -870,7 +886,7 @@
 			}
 		}
 
-		renderFalsePositiveResults();
+		renderReport();
 		const resultsMessage = renderResultsMessage(
 			isSuccessMessage,
 			aiStats
@@ -981,7 +997,6 @@
 		}
 
 		if ( aiStats ) {
-			const { _n, sprintf } = wp.i18n;
 			const aiParts = [];
 			const modelsUsed = [
 				...new Set( aiStats.models_used.filter( Boolean ) ),
@@ -1057,11 +1072,7 @@
 			}
 		}
 
-		resultsContainer.innerHTML =
-			renderTemplate( 'plugin-check-results-complete', {
-				type: messageType,
-				message: messageText,
-			} ) + resultsContainer.innerHTML;
+		renderSummary( messageType, messageText );
 
 		checksCompleted = true;
 		renderExportButtons();
@@ -1156,242 +1167,6 @@
 	}
 
 	/**
-	 * Renders results for each check on the page.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param {Object} results The results object.
-	 */
-	function renderResults( results ) {
-		const { ai_analysis: aiAnalysis } = results || {};
-		const splitResults = splitResultsByFalsePositive( results );
-		const errors = splitResults.actionable.errors;
-		const warnings = splitResults.actionable.warnings;
-
-		// Render errors and warnings for files.
-		for ( const file in errors ) {
-			if ( warnings[ file ] ) {
-				renderFileResults(
-					file,
-					errors[ file ],
-					warnings[ file ],
-					aiAnalysis
-				);
-				delete warnings[ file ];
-			} else {
-				renderFileResults( file, errors[ file ], [], aiAnalysis );
-			}
-		}
-
-		// Render remaining files with only warnings.
-		for ( const file in warnings ) {
-			renderFileResults( file, [], warnings[ file ], aiAnalysis );
-		}
-	}
-
-	/**
-	 * Renders the file results table.
-	 *
-	 * @since 1.0.0
-	 *
-	 * @param {string} file       The file name for the results.
-	 * @param {Object} errors     The file errors.
-	 * @param {Object} warnings   The file warnings.
-	 * @param {Object} aiAnalysis AI analysis results.
-	 */
-	function renderFileResults( file, errors, warnings, aiAnalysis ) {
-		if (
-			! hasEntries( { [ file ]: errors } ) &&
-			! hasEntries( { [ file ]: warnings } )
-		) {
-			return;
-		}
-
-		const index =
-			Date.now().toString( 36 ) +
-			Math.random().toString( 36 ).substr( 2 );
-
-		// Check if any errors or warnings have links.
-		const hasLinks =
-			hasLinksInResults( errors ) || hasLinksInResults( warnings );
-
-		// Render the file table.
-		resultsContainer.innerHTML += renderTemplate(
-			'plugin-check-results-table',
-			{ file, index, hasLinks }
-		);
-		const resultsTable = document.getElementById(
-			'plugin-check__results-body-' + index
-		);
-
-		// Render results to the table.
-		renderResultRows(
-			'ERROR',
-			errors,
-			resultsTable,
-			hasLinks,
-			aiAnalysis,
-			file
-		);
-		renderResultRows(
-			'WARNING',
-			warnings,
-			resultsTable,
-			hasLinks,
-			aiAnalysis,
-			file
-		);
-	}
-
-	/**
-	 * Renders the possible false positives at the end of the results.
-	 *
-	 * @since 2.0.0
-	 */
-	function renderFalsePositiveResults() {
-		if (
-			! hasEntries( falsePositiveResults.errors ) &&
-			! hasEntries( falsePositiveResults.warnings )
-		) {
-			return;
-		}
-
-		const index =
-			Date.now().toString( 36 ) +
-			Math.random().toString( 36 ).substr( 2 );
-		const falsePositiveCount =
-			countResultTree( falsePositiveResults.errors ) +
-			countResultTree( falsePositiveResults.warnings );
-
-		resultsContainer.innerHTML += renderTemplate(
-			'plugin-check-results-false-positives',
-			{
-				index,
-				count: falsePositiveCount,
-			}
-		);
-
-		const falsePositiveContainer = document.getElementById(
-			'plugin-check__false-positive-results-' + index
-		);
-
-		if ( ! falsePositiveContainer ) {
-			return;
-		}
-
-		renderResultCollection(
-			falsePositiveResults.errors,
-			falsePositiveResults.warnings,
-			falsePositiveContainer
-		);
-	}
-
-	/**
-	 * Renders a result collection into a specific container.
-	 *
-	 * @since 2.0.0
-	 *
-	 * @param {Object} containerErrors   Error results.
-	 * @param {Object} containerWarnings Warning results.
-	 * @param {Object} container         Container element.
-	 */
-	function renderResultCollection(
-		containerErrors,
-		containerWarnings,
-		container
-	) {
-		const errors = cloneResultTree( containerErrors );
-		const warnings = cloneResultTree( containerWarnings );
-
-		for ( const file in errors ) {
-			if ( warnings[ file ] ) {
-				renderFileResultsInContainer(
-					file,
-					errors[ file ],
-					warnings[ file ],
-					container
-				);
-				delete warnings[ file ];
-			} else {
-				renderFileResultsInContainer(
-					file,
-					errors[ file ],
-					[],
-					container
-				);
-			}
-		}
-
-		for ( const file in warnings ) {
-			renderFileResultsInContainer(
-				file,
-				[],
-				warnings[ file ],
-				container
-			);
-		}
-	}
-
-	/**
-	 * Renders one file's results into a specific container.
-	 *
-	 * @since 2.0.0
-	 *
-	 * @param {string} file      File name.
-	 * @param {Object} errors    Error results.
-	 * @param {Object} warnings  Warning results.
-	 * @param {Object} container Container element.
-	 */
-	function renderFileResultsInContainer( file, errors, warnings, container ) {
-		if (
-			! hasEntries( { [ file ]: errors } ) &&
-			! hasEntries( { [ file ]: warnings } )
-		) {
-			return;
-		}
-
-		const index =
-			Date.now().toString( 36 ) +
-			Math.random().toString( 36 ).substr( 2 );
-		const hasLinks =
-			hasLinksInResults( errors ) || hasLinksInResults( warnings );
-
-		container.innerHTML += renderTemplate( 'plugin-check-results-table', {
-			file,
-			index,
-			hasLinks,
-		} );
-
-		const resultsTable = document.getElementById(
-			'plugin-check__results-body-' + index
-		);
-
-		renderResultRows( 'ERROR', errors, resultsTable, hasLinks, {}, file );
-		renderResultRows(
-			'WARNING',
-			warnings,
-			resultsTable,
-			hasLinks,
-			{},
-			file
-		);
-	}
-
-	/**
-	 * Clones a result tree.
-	 *
-	 * @since 2.0.0
-	 *
-	 * @param {Object} tree Result tree.
-	 * @return {Object} Cloned result tree.
-	 */
-	function cloneResultTree( tree ) {
-		const clone = {};
-		mergeResultTree( clone, tree || {} );
-		return clone;
-	}
-
-	/**
 	 * Counts all results in a result tree.
 	 *
 	 * @since 2.0.0
@@ -1417,91 +1192,58 @@
 		return count;
 	}
 
-	/**
-	 * Checks if there are any links in the results object.
+	/*
+	 * Results report.
 	 *
-	 * @since 1.0.0
-	 *
-	 * @param {Object} results The results object.
-	 * @return {boolean} True if there are links, false otherwise.
+	 * Results arrive one check at a time and are merged into the aggregated
+	 * trees. The report flattens those trees into a list of issues and
+	 * renders it, filtered and grouped by the viewer's choices.
 	 */
-	function hasLinksInResults( results ) {
-		for ( const line in results ) {
-			for ( const column in results[ line ] ) {
-				for ( let i = 0; i < results[ line ][ column ].length; i++ ) {
-					if ( results[ line ][ column ][ i ].link ) {
-						return true;
-					}
-				}
-			}
-		}
-		return false;
-	}
+
+	// Number of issues shown per group before "Show more".
+	const GROUP_PREVIEW_SIZE = 10;
+
+	// Paths that are usually development-only and not shipped.
+	const DEV_PATH_PATTERN =
+		/(^|\/)\.[^/]+|^(tests?|bin|scripts|node_modules|releases)(\/|$)/;
+
+	const reportState = {
+		type: 'all',
+		check: null,
+		search: '',
+		hideDev: false,
+		groupBy: 'file',
+		expanded: new Set(),
+		showAll: new Set(),
+	};
+	let lastRunCategories = [];
+	let runningProgress = '';
+
+	const searchInput = document.getElementById( 'plugin-check__search' );
+	const hideDevInput = document.getElementById( 'plugin-check__hide-dev' );
+	const checksList = document.getElementById( 'plugin-check__checks' );
+	const checksCount = document.getElementById( 'plugin-check__checks-count' );
+	const activeFilter = document.getElementById(
+		'plugin-check__active-filter'
+	);
+	const toggleAllButton = document.getElementById(
+		'plugin-check__toggle-all'
+	);
 
 	/**
-	 * Renders a result row onto the file table.
+	 * Resets the viewer's filters for a new run.
 	 *
-	 * @since 1.0.0
-	 *
-	 * @param {string}  type       The result type. Either ERROR or WARNING.
-	 * @param {Object}  results    The results object.
-	 * @param {Object}  table      The HTML table to append a result row to.
-	 * @param {boolean} hasLinks   Whether any result has links.
-	 * @param {Object}  aiAnalysis AI analysis results.
-	 * @param {string}  file       The file path.
+	 * @since 2.3.0
 	 */
-	function renderResultRows(
-		type,
-		results,
-		table,
-		hasLinks,
-		aiAnalysis,
-		file
-	) {
-		// Loop over each result by the line, column and messages.
-		for ( const line in results ) {
-			for ( const column in results[ line ] ) {
-				for ( let i = 0; i < results[ line ][ column ].length; i++ ) {
-					const message = results[ line ][ column ][ i ].message;
-					const docs = results[ line ][ column ][ i ].docs;
-					const code = results[ line ][ column ][ i ].code;
-					const link = results[ line ][ column ][ i ].link;
-					const storedAiData =
-						results[ line ][ column ][ i ].ai_analysis || null;
-
-					// Find AI analysis for this issue.
-					const aiData =
-						storedAiData ||
-						findAiAnalysisForIssue(
-							file,
-							line,
-							column,
-							code,
-							aiAnalysis
-						);
-
-					const rowData = {
-						line,
-						column,
-						type,
-						message,
-						docs,
-						code,
-						link,
-						hasLinks,
-					};
-
-					// Add AI analysis data if available.
-					if ( aiData ) {
-						rowData.ai_analysis = aiData;
-					}
-
-					table.innerHTML += renderTemplate(
-						'plugin-check-results-row',
-						rowData
-					);
-				}
-			}
+	function resetReportState() {
+		reportState.type = 'all';
+		reportState.check = null;
+		reportState.search = '';
+		reportState.expanded.clear();
+		reportState.showAll.clear();
+		runningProgress = '';
+		if ( searchInput ) {
+			searchInput.value = '';
 		}
 	}
 
@@ -1586,6 +1328,997 @@
 				} )[ c ]
 		);
 	}
+
+	/**
+	 * Returns the short name of a check code, e.g. "NonPrefixedFunctionFound".
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {string} code Check code.
+	 * @return {string} Short name.
+	 */
+	function shortCode( code ) {
+		return String( code || '' )
+			.split( '.' )
+			.pop();
+	}
+
+	/**
+	 * Splits a path into its directory and base name.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {string} path File path.
+	 * @return {Object} Object with dir and base properties.
+	 */
+	function splitPath( path ) {
+		const index = path.lastIndexOf( '/' );
+		return index < 0
+			? { dir: '', base: path }
+			: {
+					dir: path.slice( 0, index + 1 ),
+					base: path.slice( index + 1 ),
+				};
+	}
+
+	/**
+	 * Splits a check code into its namespace and short name.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {string} code Check code, e.g. "WordPress.WP.I18n.MissingTranslatorsComment".
+	 * @return {Object} Object with dir and base properties.
+	 */
+	function splitCode( code ) {
+		const index = code.lastIndexOf( '.' );
+		return index < 0
+			? { dir: '', base: code }
+			: {
+					dir: code.slice( 0, index + 1 ),
+					base: code.slice( index + 1 ),
+				};
+	}
+
+	/**
+	 * Flattens a result tree into a list of issues.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {Object}  tree          Result tree.
+	 * @param {string}  type          ERROR or WARNING.
+	 * @param {boolean} falsePositive Whether AI flagged these as false positives.
+	 * @param {Array}   issues        List to push into.
+	 */
+	function flattenResultTree( tree, type, falsePositive, issues ) {
+		for ( const file of Object.keys( tree || {} ) ) {
+			const lines = tree[ file ] || {};
+
+			for ( const line of Object.keys( lines ) ) {
+				const columns = lines[ line ] || {};
+
+				for ( const column of Object.keys( columns ) ) {
+					for ( const entry of columns[ column ] || [] ) {
+						issues.push( {
+							file,
+							line: parseInt( line, 10 ) || 0,
+							column: parseInt( column, 10 ) || 0,
+							type,
+							code: entry.code || '',
+							message: entry.message || '',
+							docs: entry.docs || '',
+							link: entry.link || '',
+							ai_analysis: entry.ai_analysis || null,
+							falsePositive,
+							isDev: DEV_PATH_PATTERN.test( file ),
+						} );
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * Gets all issues found so far.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @return {Object} Object with actionable and falsePositive issue lists.
+	 */
+	function getIssues() {
+		const actionable = [];
+		const falsePositive = [];
+
+		flattenResultTree(
+			aggregatedResults.errors,
+			'ERROR',
+			false,
+			actionable
+		);
+		flattenResultTree(
+			aggregatedResults.warnings,
+			'WARNING',
+			false,
+			actionable
+		);
+		flattenResultTree(
+			falsePositiveResults.errors,
+			'ERROR',
+			true,
+			falsePositive
+		);
+		flattenResultTree(
+			falsePositiveResults.warnings,
+			'WARNING',
+			true,
+			falsePositive
+		);
+
+		return { actionable, falsePositive };
+	}
+
+	/**
+	 * Counts the issues of one type.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {Array}  issues Issues.
+	 * @param {string} type   ERROR or WARNING.
+	 * @return {number} Count.
+	 */
+	function countType( issues, type ) {
+		return issues.filter( ( issue ) => issue.type === type ).length;
+	}
+
+	/**
+	 * Sort rank of a result type, errors first.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {string} type ERROR or WARNING.
+	 * @return {number} Rank.
+	 */
+	function typeRank( type ) {
+		return 'ERROR' === type ? 0 : 1;
+	}
+
+	/**
+	 * Applies the viewer's filters to a list of issues.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {Array} issues Issues.
+	 * @return {Array} Matching issues.
+	 */
+	function filterIssues( issues ) {
+		const search = reportState.search.toLowerCase();
+
+		return issues.filter(
+			( issue ) =>
+				( 'all' === reportState.type ||
+					issue.type === reportState.type ) &&
+				( ! reportState.check || issue.code === reportState.check ) &&
+				( ! reportState.hideDev || ! issue.isDev ) &&
+				( ! search ||
+					( issue.file + ' ' + issue.code + ' ' + issue.message )
+						.toLowerCase()
+						.includes( search ) )
+		);
+	}
+
+	/**
+	 * Shows the report while checks are still running.
+	 *
+	 * @since 2.3.0
+	 */
+	function showRunningReport() {
+		report.hidden = false;
+		report.classList.add( 'is-running' );
+		summary.classList.remove( 'is-error', 'is-warning' );
+		summaryTitle.textContent = defaultString( 'checkingPlugin' );
+		summaryMeta.textContent = '';
+		renderReport();
+	}
+
+	/**
+	 * Updates the running progress line.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {number} done  Checks finished.
+	 * @param {number} total Checks to run.
+	 */
+	function setRunningProgress( done, total ) {
+		runningProgress = sprintf(
+			/* translators: 1: Number of checks finished, 2: Number of checks to run. */
+			__( '%1$s of %2$s checks finished', 'plugin-check' ),
+			formatNumber( done ),
+			formatNumber( total )
+		);
+		summaryMeta.textContent = runningProgress;
+	}
+
+	/**
+	 * Renders the summary once all checks have run.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {string} messageType error, warning or success.
+	 * @param {string} messageText Summary sentence.
+	 */
+	function renderSummary( messageType, messageText ) {
+		const { actionable } = getIssues();
+		const files = new Set( actionable.map( ( issue ) => issue.file ) );
+		const parts = [ __( 'Checks complete', 'plugin-check' ) ];
+
+		if ( actionable.length ) {
+			parts.push(
+				sprintf(
+					/* translators: 1: Number of issues, 2: Number of files. */
+					_n(
+						'%1$s issue in %2$s file',
+						'%1$s issues in %2$s files',
+						files.size,
+						'plugin-check'
+					),
+					formatNumber( actionable.length ),
+					formatNumber( files.size )
+				)
+			);
+		}
+		if ( lastRunCategories.length ) {
+			parts.push( lastRunCategories.join( ', ' ) );
+		}
+
+		report.hidden = false;
+		report.classList.remove( 'is-running' );
+		summary.classList.remove( 'is-error', 'is-warning' );
+		if ( 'error' === messageType || 'warning' === messageType ) {
+			summary.classList.add( 'is-' + messageType );
+		}
+		summaryTitle.textContent = messageText;
+		summaryMeta.textContent = parts.join( ' · ' );
+	}
+
+	/**
+	 * Renders the counts, the checks list, the filters and the groups.
+	 *
+	 * @since 2.3.0
+	 */
+	function renderReport() {
+		const { actionable, falsePositive } = getIssues();
+
+		renderCounts( actionable );
+		renderChecksList( actionable );
+		checkCombo.setChecks( actionable );
+		renderGroups(
+			filterIssues( actionable ),
+			resultsContainer,
+			actionable.length
+		);
+		renderFalsePositives( falsePositive );
+	}
+
+	/**
+	 * Renders the totals in the tiles and the type filter.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {Array} issues Actionable issues.
+	 */
+	function renderCounts( issues ) {
+		const counts = {
+			all: issues.length,
+			ERROR: countType( issues, 'ERROR' ),
+			WARNING: countType( issues, 'WARNING' ),
+			files: new Set( issues.map( ( issue ) => issue.file ) ).size,
+		};
+
+		report.querySelectorAll( '[data-count]' ).forEach( ( el ) => {
+			el.textContent = formatNumber( counts[ el.dataset.count ] || 0 );
+		} );
+		report.querySelectorAll( '[data-filter-type]' ).forEach( ( el ) => {
+			el.setAttribute(
+				'aria-pressed',
+				String( el.dataset.filterType === reportState.type )
+			);
+		} );
+		hideDevInput.checked = reportState.hideDev;
+	}
+
+	/**
+	 * Groups issues by check code, errors first, then by count.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {Array} issues Issues.
+	 * @return {Array} List of { code, count, type } objects.
+	 */
+	function summarizeChecks( issues ) {
+		const byCode = new Map();
+
+		issues.forEach( ( issue ) => {
+			const entry = byCode.get( issue.code ) || {
+				code: issue.code,
+				count: 0,
+				type: 'WARNING',
+			};
+			entry.count++;
+			if ( 'ERROR' === issue.type ) {
+				entry.type = 'ERROR';
+			}
+			byCode.set( issue.code, entry );
+		} );
+
+		return Array.from( byCode.values() ).sort(
+			( a, b ) =>
+				typeRank( a.type ) - typeRank( b.type ) || b.count - a.count
+		);
+	}
+
+	/**
+	 * Renders the list of failed checks in the sidebar.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {Array} issues Actionable issues.
+	 */
+	function renderChecksList( issues ) {
+		const checks = summarizeChecks( issues );
+		const max = Math.max( 1, ...checks.map( ( check ) => check.count ) );
+
+		checksCount.textContent = sprintf(
+			/* translators: %s: Number of checks that reported issues. */
+			_n(
+				'%s check failed',
+				'%s checks failed',
+				checks.length,
+				'plugin-check'
+			),
+			formatNumber( checks.length )
+		);
+
+		checksList.innerHTML = checks
+			.map( ( check ) => {
+				const type = check.type.toLowerCase();
+				return (
+					'<li><button type="button" class="plugin-check__check" data-filter-check="' +
+					escapeHtml( check.code ) +
+					'" aria-pressed="' +
+					String( reportState.check === check.code ) +
+					'" title="' +
+					escapeHtml( check.code ) +
+					'"><span class="plugin-check__check-row"><span class="plugin-check__check-name"><span class="plugin-check__dot plugin-check__dot--' +
+					type +
+					'" aria-hidden="true"></span>' +
+					escapeHtml( shortCode( check.code ) ) +
+					'</span><span class="plugin-check__count">' +
+					formatNumber( check.count ) +
+					'</span></span><span class="plugin-check__bar plugin-check__bar--' +
+					type +
+					'" aria-hidden="true"><span style="width:' +
+					Math.max( 4, ( check.count / max ) * 100 ) +
+					'%"></span></span></button></li>'
+				);
+			} )
+			.join( '' );
+	}
+
+	/**
+	 * Renders issues as collapsible groups into a container.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {Array}   issues          Issues to show.
+	 * @param {Element} container       Container element.
+	 * @param {number}  total           Number of issues before filtering.
+	 * @param {boolean} isFalsePositive Whether these are false positives.
+	 */
+	function renderGroups( issues, container, total, isFalsePositive ) {
+		if ( ! isFalsePositive ) {
+			renderActiveFilter( issues.length, total );
+		}
+
+		container.textContent = '';
+
+		if ( ! issues.length ) {
+			if ( total > 0 ) {
+				const empty = document.createElement( 'p' );
+				empty.className = 'plugin-check__empty';
+				empty.textContent = __(
+					'No issues match these filters.',
+					'plugin-check'
+				);
+				container.appendChild( empty );
+			}
+			return;
+		}
+
+		const byCheck = 'check' === reportState.groupBy && ! isFalsePositive;
+		const groups = new Map();
+
+		issues.forEach( ( issue ) => {
+			const key = byCheck ? issue.code : issue.file;
+			if ( ! groups.has( key ) ) {
+				groups.set( key, [] );
+			}
+			groups.get( key ).push( issue );
+		} );
+
+		const sorted = Array.from( groups.entries() ).sort(
+			( a, b ) =>
+				countType( b[ 1 ], 'ERROR' ) - countType( a[ 1 ], 'ERROR' ) ||
+				b[ 1 ].length - a[ 1 ].length
+		);
+		const html = [];
+
+		sorted.forEach( ( [ key, items ] ) => {
+			const errors = countType( items, 'ERROR' );
+			const warnings = items.length - errors;
+			const groupKey = ( isFalsePositive ? 'fp:' : '' ) + key;
+			const showAll = reportState.showAll.has( groupKey );
+			const shown = showAll
+				? items
+				: items.slice( 0, GROUP_PREVIEW_SIZE );
+			const path = byCheck ? splitCode( key ) : splitPath( key );
+
+			items.sort(
+				( a, b ) =>
+					a.line - b.line ||
+					a.column - b.column ||
+					typeRank( a.type ) - typeRank( b.type )
+			);
+
+			html.push(
+				renderTemplate( 'plugin-check-results-group', {
+					key: groupKey,
+					dir: path.dir,
+					base: path.base,
+					open:
+						reportState.expanded.has( groupKey ) ||
+						sorted.length <= 3,
+					isDev: ! byCheck && DEV_PATH_PATTERN.test( key ),
+					errorLabel: errors
+						? sprintf(
+								/* translators: %s: Number of errors. */
+								_n(
+									'%s error',
+									'%s errors',
+									errors,
+									'plugin-check'
+								),
+								formatNumber( errors )
+							)
+						: '',
+					warningLabel: warnings
+						? sprintf(
+								/* translators: %s: Number of warnings. */
+								_n(
+									'%s warning',
+									'%s warnings',
+									warnings,
+									'plugin-check'
+								),
+								formatNumber( warnings )
+							)
+						: '',
+					moreLabel:
+						items.length > shown.length
+							? sprintf(
+									/* translators: %s: Number of hidden issues. */
+									__( 'Show %s more', 'plugin-check' ),
+									formatNumber( items.length - shown.length )
+								)
+							: '',
+				} ).replace(
+					'<ul class="plugin-check__issues"></ul>',
+					'<ul class="plugin-check__issues">' +
+						shown
+							.map( ( issue ) => renderIssue( issue, byCheck ) )
+							.join( '' ) +
+						'</ul>'
+				)
+			);
+		} );
+
+		container.innerHTML = html.join( '' );
+	}
+
+	/**
+	 * Renders one issue row.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {Object}  issue   Issue.
+	 * @param {boolean} byCheck Whether rows are grouped by check.
+	 * @return {string} Row HTML.
+	 */
+	function renderIssue( issue, byCheck ) {
+		const path = splitPath( issue.file );
+
+		return renderTemplate( 'plugin-check-results-row', {
+			type: issue.type,
+			typeLabel:
+				'ERROR' === issue.type
+					? __( 'Error', 'plugin-check' )
+					: __( 'Warning', 'plugin-check' ),
+			line: issue.line,
+			column: issue.column,
+			message: issue.message,
+			docs: issue.docs,
+			code: issue.code,
+			link: issue.link,
+			ai_analysis: issue.ai_analysis,
+			showFile: byCheck,
+			showCode: ! byCheck,
+			dir: path.dir,
+			base: path.base,
+		} );
+	}
+
+	/**
+	 * Renders the "Showing X of Y" line for active filters.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {number} shown Issues shown.
+	 * @param {number} total Issues before filtering.
+	 */
+	function renderActiveFilter( shown, total ) {
+		const parts = [];
+
+		if ( reportState.check ) {
+			parts.push(
+				sprintf(
+					/* translators: %s: Check code. */
+					__( 'check %s', 'plugin-check' ),
+					'<code>' + escapeHtml( reportState.check ) + '</code>'
+				)
+			);
+		}
+		if ( 'ERROR' === reportState.type ) {
+			parts.push( escapeHtml( __( 'errors only', 'plugin-check' ) ) );
+		} else if ( 'WARNING' === reportState.type ) {
+			parts.push( escapeHtml( __( 'warnings only', 'plugin-check' ) ) );
+		}
+		if ( reportState.hideDev ) {
+			parts.push(
+				escapeHtml( __( 'development files hidden', 'plugin-check' ) )
+			);
+		}
+		if ( reportState.search ) {
+			parts.push(
+				escapeHtml(
+					sprintf(
+						/* translators: %s: Search text. */
+						__( 'matching "%s"', 'plugin-check' ),
+						reportState.search
+					)
+				)
+			);
+		}
+
+		activeFilter.hidden = ! parts.length;
+		if ( ! parts.length ) {
+			activeFilter.innerHTML = '';
+			return;
+		}
+
+		activeFilter.innerHTML =
+			escapeHtml(
+				sprintf(
+					/* translators: 1: Number of issues shown, 2: Total number of issues. */
+					__( 'Showing %1$s of %2$s:', 'plugin-check' ),
+					formatNumber( shown ),
+					formatNumber( total )
+				)
+			) +
+			' ' +
+			parts.join( ', ' ) +
+			' <button type="button" class="plugin-check__link-button" data-clear-filters="1">' +
+			escapeHtml( __( 'Clear filters', 'plugin-check' ) ) +
+			'</button>';
+	}
+
+	/**
+	 * Renders the AI possible false positives below the report.
+	 *
+	 * @since 2.0.0
+	 *
+	 * @param {Array} issues False positive issues.
+	 */
+	function renderFalsePositives( issues ) {
+		falsePositivesContainer.textContent = '';
+		if ( ! issues.length ) {
+			return;
+		}
+
+		const index = 'fp';
+		falsePositivesContainer.innerHTML = renderTemplate(
+			'plugin-check-results-false-positives',
+			{ index, count: formatNumber( issues.length ) }
+		);
+
+		const container = document.getElementById(
+			'plugin-check__false-positive-results-' + index
+		);
+		if ( container ) {
+			renderGroups( issues, container, issues.length, true );
+		}
+	}
+
+	/**
+	 * Re-renders only the groups after a filter change.
+	 *
+	 * @since 2.3.0
+	 */
+	function renderFilteredGroups() {
+		const { actionable } = getIssues();
+		renderCounts( actionable );
+		renderChecksList( actionable );
+		checkCombo.sync();
+		renderGroups(
+			filterIssues( actionable ),
+			resultsContainer,
+			actionable.length
+		);
+	}
+
+	report.addEventListener( 'click', ( event ) => {
+		const button = event.target.closest( 'button' );
+		if ( ! button || ! report.contains( button ) ) {
+			return;
+		}
+
+		if ( button.dataset.filterType ) {
+			reportState.type =
+				reportState.type === button.dataset.filterType
+					? 'all'
+					: button.dataset.filterType;
+			renderFilteredGroups();
+		} else if ( button.dataset.filterCheck ) {
+			reportState.check =
+				reportState.check === button.dataset.filterCheck
+					? null
+					: button.dataset.filterCheck;
+			renderFilteredGroups();
+		} else if ( button.dataset.showMore ) {
+			reportState.showAll.add( button.dataset.showMore );
+			reportState.expanded.add( button.dataset.showMore );
+			renderReport();
+		} else if ( button.dataset.groupBy ) {
+			reportState.groupBy = button.dataset.groupBy;
+			reportState.expanded.clear();
+			reportState.showAll.clear();
+			report
+				.querySelectorAll( '[data-group-by]' )
+				.forEach( ( el ) =>
+					el.setAttribute( 'aria-pressed', String( el === button ) )
+				);
+			renderFilteredGroups();
+		} else if ( button.dataset.clearFilters ) {
+			reportState.type = 'all';
+			reportState.check = null;
+			reportState.search = '';
+			reportState.hideDev = false;
+			searchInput.value = '';
+			renderFilteredGroups();
+		} else if ( button.dataset.copy ) {
+			copyCode( button.dataset.copy );
+		} else if ( button === toggleAllButton ) {
+			const groups = Array.from(
+				resultsContainer.querySelectorAll( '.plugin-check__group' )
+			);
+			const openAll = groups.some( ( group ) => ! group.open );
+			groups.forEach( ( group ) => {
+				group.open = openAll;
+			} );
+			toggleAllButton.textContent = openAll
+				? __( 'Collapse all', 'plugin-check' )
+				: __( 'Expand all', 'plugin-check' );
+		}
+	} );
+
+	// Remember which groups are open across re-renders.
+	report.addEventListener(
+		'toggle',
+		( event ) => {
+			const group = event.target;
+			if (
+				! group.classList ||
+				! group.classList.contains( 'plugin-check__group' )
+			) {
+				return;
+			}
+			if ( group.open ) {
+				reportState.expanded.add( group.dataset.key );
+			} else {
+				reportState.expanded.delete( group.dataset.key );
+			}
+		},
+		true
+	);
+
+	searchInput.addEventListener( 'input', () => {
+		reportState.search = searchInput.value.trim();
+		renderFilteredGroups();
+	} );
+
+	hideDevInput.addEventListener( 'change', () => {
+		reportState.hideDev = hideDevInput.checked;
+		renderFilteredGroups();
+	} );
+
+	/**
+	 * Copies a check code to the clipboard.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {string} code Check code.
+	 */
+	function copyCode( code ) {
+		if ( ! window.navigator.clipboard ) {
+			return;
+		}
+		window.navigator.clipboard.writeText( code ).then(
+			() =>
+				announce(
+					sprintf(
+						/* translators: %s: Check code. */
+						__( 'Copied %s', 'plugin-check' ),
+						code
+					)
+				),
+			() => {}
+		);
+	}
+
+	/**
+	 * Searchable check picker (ARIA combobox).
+	 *
+	 * @since 2.3.0
+	 */
+	const checkCombo = ( () => {
+		const input = document.getElementById( 'plugin-check__check-input' );
+		const list = document.getElementById( 'plugin-check__check-list' );
+		const clear = document.getElementById( 'plugin-check__combo-clear' );
+		const toggle = document.getElementById( 'plugin-check__combo-toggle' );
+		let checks = [];
+		let total = 0;
+		let options = [];
+		let active = -1;
+
+		function highlight( text, query ) {
+			const index = query ? text.toLowerCase().indexOf( query ) : -1;
+			if ( index < 0 ) {
+				return escapeHtml( text );
+			}
+			return (
+				escapeHtml( text.slice( 0, index ) ) +
+				'<mark>' +
+				escapeHtml( text.slice( index, index + query.length ) ) +
+				'</mark>' +
+				escapeHtml( text.slice( index + query.length ) )
+			);
+		}
+
+		function draw() {
+			const raw = input.value.trim();
+			// Show everything while the box only displays the current choice.
+			const query =
+				reportState.check && raw === shortCode( reportState.check )
+					? ''
+					: raw.toLowerCase();
+
+			options = checks.filter(
+				( check ) =>
+					! query || check.code.toLowerCase().includes( query )
+			);
+			if ( ! query ) {
+				options.unshift( { code: null, count: total } );
+			}
+
+			if ( ! options.length ) {
+				list.innerHTML =
+					'<li class="plugin-check__combo-empty">' +
+					escapeHtml(
+						sprintf(
+							/* translators: %s: Search text. */
+							__( 'No checks match "%s"', 'plugin-check' ),
+							raw
+						)
+					) +
+					'</li>';
+				setActive( -1 );
+				return;
+			}
+
+			list.innerHTML = options
+				.map( ( option, i ) => {
+					const selected =
+						option.code === reportState.check ||
+						( ! option.code && ! reportState.check );
+					const name = option.code
+						? highlight( shortCode( option.code ), query ) +
+							( option.code !== shortCode( option.code )
+								? '<span class="plugin-check__combo-sub">' +
+									highlight( option.code, query ) +
+									'</span>'
+								: '' )
+						: escapeHtml( __( 'All checks', 'plugin-check' ) );
+					const dot = option.code
+						? '<span class="plugin-check__dot plugin-check__dot--' +
+							option.type.toLowerCase() +
+							'" aria-hidden="true"></span>'
+						: '<span></span>';
+
+					return (
+						'<li id="plugin-check__check-option-' +
+						i +
+						'" class="plugin-check__combo-option" role="option" data-index="' +
+						i +
+						'" aria-selected="' +
+						String( selected ) +
+						'">' +
+						dot +
+						'<span class="plugin-check__combo-name">' +
+						name +
+						'</span><span class="plugin-check__count">' +
+						formatNumber( option.count ) +
+						'</span></li>'
+					);
+				} )
+				.join( '' );
+
+			setActive(
+				Math.max(
+					0,
+					options.findIndex(
+						( option ) => option.code === reportState.check
+					)
+				)
+			);
+		}
+
+		function setActive( index ) {
+			active = options.length
+				? ( index + options.length ) % options.length
+				: -1;
+			list.querySelectorAll( '.plugin-check__combo-option' ).forEach(
+				( item, i ) =>
+					item.classList.toggle( 'is-active', i === active )
+			);
+			const item = list.querySelector( '.is-active' );
+			input.setAttribute( 'aria-activedescendant', item ? item.id : '' );
+			if ( item ) {
+				item.scrollIntoView( { block: 'nearest' } );
+			}
+		}
+
+		function open() {
+			if ( ! list.hidden ) {
+				return;
+			}
+			list.hidden = false;
+			input.setAttribute( 'aria-expanded', 'true' );
+			draw();
+		}
+
+		function close() {
+			list.hidden = true;
+			input.setAttribute( 'aria-expanded', 'false' );
+			sync();
+		}
+
+		function choose( index ) {
+			const option = options[ index ];
+			if ( ! option ) {
+				return;
+			}
+			reportState.check = option.code;
+			close();
+			renderFilteredGroups();
+		}
+
+		function sync() {
+			if ( input.ownerDocument.activeElement !== input || list.hidden ) {
+				input.value = reportState.check
+					? shortCode( reportState.check )
+					: '';
+			}
+			clear.hidden = ! reportState.check;
+		}
+
+		function setChecks( issues ) {
+			checks = summarizeChecks( issues ).sort( ( a, b ) =>
+				shortCode( a.code ).localeCompare( shortCode( b.code ) )
+			);
+			total = issues.length;
+			if ( ! list.hidden ) {
+				draw();
+			}
+			sync();
+		}
+
+		input.addEventListener( 'focus', () => {
+			input.select();
+			open();
+		} );
+		input.addEventListener( 'click', open );
+		input.addEventListener( 'input', () => {
+			if ( list.hidden ) {
+				open();
+			} else {
+				draw();
+			}
+		} );
+		input.addEventListener( 'keydown', ( event ) => {
+			if ( 'ArrowDown' === event.key ) {
+				event.preventDefault();
+				if ( list.hidden ) {
+					open();
+				} else {
+					setActive( active + 1 );
+				}
+			} else if ( 'ArrowUp' === event.key ) {
+				event.preventDefault();
+				if ( list.hidden ) {
+					open();
+				} else {
+					setActive( active - 1 );
+				}
+			} else if ( 'Enter' === event.key ) {
+				event.preventDefault();
+				if ( ! list.hidden ) {
+					choose( active );
+				}
+			} else if ( 'Escape' === event.key && ! list.hidden ) {
+				event.preventDefault();
+				close();
+			} else if ( 'Tab' === event.key ) {
+				close();
+			}
+		} );
+		input.addEventListener( 'blur', () => {
+			setTimeout( () => {
+				if ( input.ownerDocument.activeElement !== input ) {
+					close();
+				}
+			}, 0 );
+		} );
+		// Keep focus in the input while picking with the mouse.
+		list.addEventListener( 'mousedown', ( event ) =>
+			event.preventDefault()
+		);
+		list.addEventListener( 'click', ( event ) => {
+			const item = event.target.closest( '.plugin-check__combo-option' );
+			if ( item ) {
+				choose( parseInt( item.dataset.index, 10 ) );
+			}
+		} );
+		list.addEventListener( 'mousemove', ( event ) => {
+			const item = event.target.closest( '.plugin-check__combo-option' );
+			if ( item && parseInt( item.dataset.index, 10 ) !== active ) {
+				setActive( parseInt( item.dataset.index, 10 ) );
+			}
+		} );
+		clear.addEventListener( 'click', ( event ) => {
+			event.stopPropagation();
+			reportState.check = null;
+			renderFilteredGroups();
+			input.focus();
+		} );
+		toggle.addEventListener( 'mousedown', ( event ) => {
+			event.preventDefault();
+			if ( list.hidden ) {
+				input.focus();
+				open();
+			} else {
+				close();
+			}
+		} );
+
+		return { setChecks, sync };
+	} )();
 
 	if ( optionsDetails ) {
 		optionsDetails.addEventListener( 'change', renderOptionsSummary );
