@@ -30,6 +30,12 @@
 		return;
 	}
 
+	const optionsDetails = document.getElementById( 'plugin-check__options' );
+	const optionsSummary = document.getElementById(
+		'plugin-check__options-summary'
+	);
+	const { __ } = wp.i18n;
+
 	let aggregatedResults = createEmptyAggregatedResults();
 	let falsePositiveResults = createEmptyAggregatedResults();
 	let checksCompleted = false;
@@ -134,6 +140,9 @@
 
 		resetResults();
 		announce( defaultString( 'checkingPlugin' ) );
+		if ( optionsDetails ) {
+			optionsDetails.open = false;
+		}
 		checkItButton.disabled = true;
 		pluginsList.disabled = true;
 		spinner.classList.add( 'is-active' );
@@ -972,7 +981,7 @@
 		}
 
 		if ( aiStats ) {
-			const { __, _n, sprintf } = wp.i18n;
+			const { _n, sprintf } = wp.i18n;
 			const aiParts = [];
 			const modelsUsed = [
 				...new Set( aiStats.models_used.filter( Boolean ) ),
@@ -1494,6 +1503,94 @@
 				}
 			}
 		}
+	}
+
+	/**
+	 * Gets the labels of the checked inputs from a list.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {NodeList|Array} list Inputs to read from.
+	 * @return {Array} Labels of checked inputs.
+	 */
+	function getSelectedLabels( list ) {
+		return Array.prototype.filter
+			.call( list, ( input ) => input && input.checked )
+			.map( ( input ) => {
+				const label = input.closest( 'label' );
+				return (
+					input.dataset.label ||
+					( label ? label.textContent.trim() : '' ) ||
+					input.value
+				);
+			} );
+	}
+
+	/**
+	 * Shows the options that are on as chips in the collapsed Options row.
+	 *
+	 * @since 2.3.0
+	 */
+	function renderOptionsSummary() {
+		if ( ! optionsSummary ) {
+			return;
+		}
+
+		const chips = ( labels ) =>
+			labels
+				.map(
+					( label ) =>
+						'<span class="plugin-check__chip">' +
+						escapeHtml( label ) +
+						'</span>'
+				)
+				.join( ' ' );
+		const offChip = ( label ) =>
+			'<span class="plugin-check__chip plugin-check__chip--off">' +
+			escapeHtml( label ) +
+			'</span>';
+
+		const flags = getSelectedLabels(
+			[ useAi, usePcpignore, includeExperimental ].filter( Boolean )
+		);
+
+		optionsSummary.innerHTML = [
+			chips( getSelectedLabels( categoriesList ) ) ||
+				offChip( __( 'No categories', 'plugin-check' ) ),
+			chips( getSelectedLabels( typesList ) ) ||
+				offChip( __( 'No types', 'plugin-check' ) ),
+			flags.length
+				? chips( flags )
+				: offChip( __( 'No exclusions', 'plugin-check' ) ),
+		].join( ' <span class="plugin-check__options-sep">|</span> ' );
+	}
+
+	/**
+	 * Escapes a string for use in HTML.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {string} value Value to escape.
+	 * @return {string} Escaped value.
+	 */
+	function escapeHtml( value ) {
+		return String( value ).replace(
+			/[&<>"']/g,
+			( c ) =>
+				( {
+					'&': '&amp;',
+					'<': '&lt;',
+					'>': '&gt;',
+					'"': '&quot;',
+					"'": '&#39;',
+				} )[ c ]
+		);
+	}
+
+	if ( optionsDetails ) {
+		optionsDetails.addEventListener( 'change', renderOptionsSummary );
+		pluginsList.addEventListener( 'change', renderOptionsSummary );
+		renderOptionsSummary();
 	}
 
 	/**
