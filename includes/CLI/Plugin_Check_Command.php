@@ -14,6 +14,7 @@ use WordPress\Plugin_Check\Checker\Check_Repository;
 use WordPress\Plugin_Check\Checker\CLI_Runner;
 use WordPress\Plugin_Check\Checker\Default_Check_Repository;
 use WordPress\Plugin_Check\Plugin_Context;
+use WordPress\Plugin_Check\Utilities\Dist_Ignore_Utility;
 use WordPress\Plugin_Check\Utilities\PCP_Ignore_Utility;
 use WordPress\Plugin_Check\Utilities\Plugin_Request_Utility;
 use WordPress\Plugin_Check\Utilities\Results_Exporter;
@@ -130,6 +131,11 @@ final class Plugin_Check_Command {
 	 * Entries are anchored to the plugin root and may include * and ? wildcards. Not supported for
 	 * single-file plugins. This is intended for local and CI scans only and is disabled by default.
 	 *
+	 * [--use-distignore]
+	 * : Exclude the files and directories listed in a .distignore file in the plugin root, i.e. those left
+	 * out of the production zip by `wp dist-archive`. Entries follow .gitignore syntax. Not supported for
+	 * single-file plugins. This is intended for local and CI scans only and is disabled by default.
+	 *
 	 * [--severity=<severity>]
 	 * : Severity level.
 	 *
@@ -172,6 +178,7 @@ final class Plugin_Check_Command {
 	 *   wp plugin check akismet --format=json
 	 *   wp plugin check akismet --mode=update
 	 *   wp plugin check akismet --use-pcpignore
+	 *   wp plugin check akismet --use-distignore
 	 *   wp plugin check akismet --ai
 	 *   wp plugin check akismet --ai --ai-model=openai::gpt-4o
 	 *
@@ -209,6 +216,7 @@ final class Plugin_Check_Command {
 				'ai'                            => false,
 				'ai-model'                      => '',
 				'use-pcpignore'                 => false,
+				'use-distignore'                => false,
 			)
 		);
 
@@ -282,6 +290,16 @@ final class Plugin_Check_Command {
 
 				if ( '' !== PCP_Ignore_Utility::get_warning() ) {
 					WP_CLI::warning( PCP_Ignore_Utility::get_warning() );
+				}
+			}
+			if ( $options['use-distignore'] ) {
+				$plugin_path = $runner->get_plugin_basename();
+				$plugin_path = is_dir( $plugin_path ) ? $plugin_path : WP_PLUGIN_DIR . '/' . $plugin_path;
+
+				Dist_Ignore_Utility::apply_exclusions( $plugin_path );
+
+				if ( '' !== Dist_Ignore_Utility::get_warning() ) {
+					WP_CLI::warning( Dist_Ignore_Utility::get_warning() );
 				}
 			}
 			$runner->set_categories( $categories );

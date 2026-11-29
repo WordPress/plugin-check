@@ -73,6 +73,15 @@ excludes a directory; all other entries exclude files. Entries may include `*` a
 `.pcpignore` file. This option is disabled by default and is intended for local and CI scans.
 WordPress.org scans must not use this option.
 
+[--use-distignore]
+: Exclude the files and directories listed in a `.distignore` file in the plugin root, i.e. those that
+`wp dist-archive` leaves out of the production zip. Entries follow `.gitignore` syntax, as `wp dist-archive`
+does: a pattern containing a slash (other than a trailing one) is anchored to the plugin root, a pattern
+without one matches at any depth, a trailing slash matches directories only, `*` and `?` do not match a
+slash, `**` matches any number of directories, and a leading `!` re-includes a path. Single-file plugins
+are not supported. This option is disabled by default and is intended for local and CI scans.
+WordPress.org scans must not use this option.
+
 [--severity=<severity>]
 : Severity level.
 
@@ -116,6 +125,7 @@ wp plugin check akismet --format=json
 wp plugin check akismet --format=ctrf
 wp plugin check akismet --mode=update
 wp plugin check akismet --use-pcpignore
+wp plugin check akismet --use-distignore
 wp plugin check akismet --ai
 wp plugin check akismet --ai --ai-model=openai::gpt-4o
 ```
