@@ -5,6 +5,8 @@
  * @package plugin-check
  */
 
+use WordPress\Plugin_Check\Utilities\Dist_Ignore_Utility;
+
 ?>
 
 <div class="wrap">
@@ -31,7 +33,7 @@
 						<option value=""><?php esc_html_e( 'Select Plugin', 'plugin-check' ); ?></option>
 					<?php } ?>
 					<?php foreach ( $available_plugins as $plugin_basename => $available_plugin ) { ?>
-						<option value="<?php echo esc_attr( $plugin_basename ); ?>"<?php selected( $selected_plugin_basename, $plugin_basename ); ?>>
+						<option value="<?php echo esc_attr( $plugin_basename ); ?>"<?php selected( $selected_plugin_basename, $plugin_basename ); ?><?php echo Dist_Ignore_Utility::has_ignore_file( WP_PLUGIN_DIR . '/' . $plugin_basename ) ? ' data-has-distignore="1"' : ''; ?>>
 							<?php echo esc_html( $available_plugin['Name'] ); ?>
 						</option>
 					<?php } ?>
@@ -91,6 +93,9 @@
 						<h4><?php esc_html_e( 'Custom Exclusions', 'plugin-check' ); ?></h4>
 						<p>
 							<label><input type="checkbox" value="use-pcpignore" id="plugin-check__use-pcpignore" /> <?php esc_html_e( 'Use .pcpignore custom exclusions', 'plugin-check' ); ?></label>
+						</p>
+						<p id="plugin-check__distignore-container" hidden>
+							<label><input type="checkbox" value="use-distignore" id="plugin-check__use-distignore" /> <?php esc_html_e( 'Exclude files listed in .distignore', 'plugin-check' ); ?></label>
 						</p>
 					</div>
 				</div>

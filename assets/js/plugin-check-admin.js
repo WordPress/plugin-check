@@ -43,6 +43,32 @@
 	const usePcpignore = document.getElementById(
 		'plugin-check__use-pcpignore'
 	);
+	const distignoreContainer = document.getElementById(
+		'plugin-check__distignore-container'
+	);
+	const useDistignore = document.getElementById(
+		'plugin-check__use-distignore'
+	);
+
+	/**
+	 * Shows the .distignore option only when the selected plugin has a .distignore file.
+	 *
+	 * @since 2.3.0
+	 */
+	function toggleDistignoreOption() {
+		if ( ! distignoreContainer || ! useDistignore ) {
+			return;
+		}
+
+		const selectedOption = pluginsList.options[ pluginsList.selectedIndex ];
+		const hasDistignore =
+			!! selectedOption && '1' === selectedOption.dataset.hasDistignore;
+
+		distignoreContainer.hidden = ! hasDistignore;
+		if ( ! hasDistignore ) {
+			useDistignore.checked = false;
+		}
+	}
 
 	// Handle disabling the Check it button when a plugin is not selected.
 	function canRunChecks() {
@@ -103,7 +129,9 @@
 
 	// Run on page load to test if dropdown is auto populated.
 	canRunChecks();
+	toggleDistignoreOption();
 	pluginsList.addEventListener( 'change', canRunChecks );
+	pluginsList.addEventListener( 'change', toggleDistignoreOption );
 
 	function saveUserSettings() {
 		const selectedCategories = [];
@@ -152,6 +180,9 @@
 		if ( usePcpignore ) {
 			usePcpignore.disabled = true;
 		}
+		if ( useDistignore ) {
+			useDistignore.disabled = true;
+		}
 		if ( includeExperimental ) {
 			includeExperimental.disabled = true;
 		}
@@ -162,6 +193,12 @@
 		const useAiChecked = useAi && useAi.checked ? 1 : 0;
 		const usePcpignoreChecked =
 			usePcpignore && usePcpignore.checked ? 1 : 0;
+		const useDistignoreChecked =
+			useDistignore &&
+			! distignoreContainer.hidden &&
+			useDistignore.checked
+				? 1
+				: 0;
 		const includeExperimentalChecked =
 			includeExperimental && includeExperimental.checked ? 1 : 0;
 		let currentChecks;
@@ -190,7 +227,8 @@
 					types,
 					includeExperimentalChecked,
 					useAiChecked,
-					usePcpignoreChecked
+					usePcpignoreChecked,
+					useDistignoreChecked
 				)
 			)
 			.then( () => cleanUpEnvironment() )
@@ -246,6 +284,9 @@
 		}
 		if ( usePcpignore ) {
 			usePcpignore.disabled = false;
+		}
+		if ( useDistignore ) {
+			useDistignore.disabled = false;
 		}
 		if ( includeExperimental ) {
 			includeExperimental.disabled = false;
@@ -789,6 +830,7 @@
 	 * @param {number} includeExperimentalInput Whether to include experimental checks.
 	 * @param {number} useAiInput               Whether to enable AI analysis.
 	 * @param {number} usePcpignoreInput        Whether to apply .pcpignore exclusions.
+	 * @param {number} useDistignoreInput       Whether to apply .distignore exclusions.
 	 */
 	async function runChecks(
 		plugin,
@@ -796,7 +838,8 @@
 		types,
 		includeExperimentalInput,
 		useAiInput,
-		usePcpignoreInput
+		usePcpignoreInput,
+		useDistignoreInput
 	) {
 		let isSuccessMessage = true;
 		let aiStats = null;
@@ -808,7 +851,8 @@
 					types,
 					includeExperimentalInput,
 					useAiInput,
-					usePcpignoreInput
+					usePcpignoreInput,
+					useDistignoreInput
 				);
 				const splitResults = splitResultsByFalsePositive( results );
 				const errorsLength = countResultTree(
@@ -1071,6 +1115,7 @@
 	 * @param {number} includeExperimentalInput Whether to include experimental checks.
 	 * @param {number} useAiInput               Whether to enable AI analysis.
 	 * @param {number} usePcpignoreInput        Whether to apply .pcpignore exclusions.
+	 * @param {number} useDistignoreInput       Whether to apply .distignore exclusions.
 	 * @return {Promise<Object>} The check results.
 	 */
 	function runCheck(
@@ -1079,7 +1124,8 @@
 		types,
 		includeExperimentalInput,
 		useAiInput,
-		usePcpignoreInput
+		usePcpignoreInput,
+		useDistignoreInput
 	) {
 		const pluginCheckData = new FormData();
 		pluginCheckData.append( 'plugin', plugin );
@@ -1091,6 +1137,7 @@
 		);
 		pluginCheckData.append( 'use-ai', useAiInput );
 		pluginCheckData.append( 'use-pcpignore', usePcpignoreInput );
+		pluginCheckData.append( 'use-distignore', useDistignoreInput );
 
 		for ( let i = 0; i < types.length; i++ ) {
 			pluginCheckData.append( 'types[]', types[ i ] );
