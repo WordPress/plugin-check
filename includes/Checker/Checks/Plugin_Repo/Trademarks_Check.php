@@ -162,7 +162,7 @@ class Trademarks_Check extends Abstract_File_Check {
 	/**
 	 * Short trademark terms that are matched only as whole dash-delimited tokens.
 	 *
-	 * @since n.e.x.t
+	 * @since 2.3.0
 	 *
 	 * @var string[]
 	 */
@@ -487,7 +487,7 @@ class Trademarks_Check extends Abstract_File_Check {
 	 * ordinary words such as "flowchart" or "showcase" are not flagged. All other terms are
 	 * matched as substrings.
 	 *
-	 * @since n.e.x.t
+	 * @since 2.3.0
 	 *
 	 * @param string $slug The plugin slug.
 	 * @param string $term The trademark term.
