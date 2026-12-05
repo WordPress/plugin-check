@@ -91,6 +91,12 @@ class License_Utils_Tests extends WP_UnitTestCase {
 
 			array( 'Do What The F*ck You Want To Public License', 'WTFPL' ),
 			array( 'Do What The Fuck You Want To Public License', 'WTFPL' ),
+
+			array( '0BSD', '0BSD' ),
+			array( 'Zero-Clause BSD', '0BSD' ),
+			array( 'BSD Zero Clause License', '0BSD' ),
+			array( 'BSD-0-Clause', '0BSD' ),
+			array( '0-clause BSD', '0BSD' ),
 		);
 	}
 
@@ -107,6 +113,7 @@ class License_Utils_Tests extends WP_UnitTestCase {
 			array( 'EUPL-1.2', true ),
 			array( 'AGPL-3.0-only', true ),
 			array( 'BlueOak-1.0.0', true ),
+			array( '0BSD', true ),
 
 			array( 'MIT License', false ),
 			array( 'GPL (v3)', false ),
@@ -143,11 +150,17 @@ class License_Utils_Tests extends WP_UnitTestCase {
 			array( 'EUPL-1.2', true ),
 			array( 'BlueOak', true ),
 			array( 'BlueOak-1.0.0', true ),
+			array( '0BSD', true ),
+			array( 'BSD2Clause', true ),
+			array( 'BSD3Clause', true ),
+			array( 'BSD-2-Clause', true ),
+			array( 'BSD 2 Clause', true ),
 
 			array( 'EPL', false ),
 			array( 'MPL10', false ),
 			array( 'YPL', false ),
 			array( 'ZPL', false ),
+			array( 'BSD4Clause', false ),
 		);
 	}
 }
