@@ -161,6 +161,16 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 
 		foreach ( $ast as $node ) {
 			$class = get_class( $node );
+
+			// Everything after a `namespace Foo;` declaration is nested inside one Namespace_ node.
+			if ( 'PhpParser\Node\Stmt\Namespace_' === $class ) {
+				// @phpstan-ignore-next-line Access to property $stmts on PhpParser\Node\Stmt\Namespace_.
+				if ( $this->has_direct_access_protection_ast( $node->stmts ) ) {
+					return true;
+				}
+				continue;
+			}
+
 			if ( 'PhpParser\Node\Stmt\Expression' === $class ) {
 				if ( $this->is_protection_expression( $node->expr, $protected_vars ) ) {
 					return true;
