@@ -379,7 +379,7 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 		return false !== $end
 			&& isset( $tokens[ $end + 1 ] )
 			&& in_array( $tokens[ $end ][0], array( T_BOOLEAN_OR, T_LOGICAL_OR ), true )
-			&& T_EXIT === $tokens[ $end + 1 ][0];
+			&& $this->is_exit_token( $tokens, $end + 1 );
 	}
 
 	/**
@@ -409,7 +409,7 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 			return false;
 		}
 
-		return T_EXIT === $tokens[ $end + 1 ][0]
+		return $this->is_exit_token( $tokens, $end + 1 )
 			|| ( '{' === $tokens[ $end + 1 ][0] && $this->block_has_exit( $tokens, $end + 2 ) );
 	}
 
@@ -475,12 +475,115 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 					return false;
 				}
 				--$depth;
-			} elseif ( T_EXIT === $id || $this->is_global_function_call( $tokens, $i, 'wp_die' ) ) {
+			} elseif ( in_array( $id, array( T_FUNCTION, T_FN, T_CLASS, T_INTERFACE, T_TRAIT ), true ) ) {
+				// Code in a function, closure or class declared here does not run with the guard.
+				$i = $this->skip_declaration( $tokens, $i );
+			} elseif ( $this->is_exit_token( $tokens, $i ) || $this->is_global_function_call( $tokens, $i, 'wp_die' ) ) {
 				return true;
 			}
 		}
 
 		return false;
+	}
+
+	/**
+	 * Gets the position of the last token of a function, closure, arrow function or class declaration.
+	 *
+	 * Skips the parameters and the body, so that an exit inside them is not mistaken for an exit of the
+	 * guard. A `Foo::class` constant is not a declaration, and its position is returned as it is.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param array<int, array{0: int|string, 1: string}> $tokens The tokens, without whitespace and comments.
+	 * @param int                                         $index The position of the function, fn, class, interface or trait token.
+	 * @return int The position of the last token of the declaration.
+	 */
+	private function skip_declaration( array $tokens, $index ) {
+		if ( T_CLASS === $tokens[ $index ][0] && $index > 0 && T_DOUBLE_COLON === $tokens[ $index - 1 ][0] ) {
+			return $index;
+		}
+
+		$count = count( $tokens );
+		$depth = 0;
+		$arrow = T_FN === $tokens[ $index ][0];
+
+		for ( $i = $index + 1; $i < $count; $i++ ) {
+			$id = $tokens[ $i ][0];
+
+			if ( in_array( $id, array( '{', '(', '[', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES ), true ) ) {
+				++$depth;
+			} elseif ( in_array( $id, array( '}', ')', ']' ), true ) ) {
+				if ( 0 === $depth ) {
+					// A closing token of the outer code, so the declaration ended before it.
+					return $i - 1;
+				}
+				--$depth;
+				if ( 0 === $depth && '}' === $id && ! $arrow ) {
+					return $i;
+				}
+			} elseif ( 0 === $depth && ( ';' === $id || ( $arrow && ',' === $id ) ) ) {
+				return $i;
+			}
+		}
+
+		return $count;
+	}
+
+	/**
+	 * Checks if a token is an exit or die statement.
+	 *
+	 * PHP reads the words exit and die as the same token wherever they appear. So a method name, such as
+	 * `Handler::exit()`, a method declaration and a named argument, such as `log( exit: false )`, are not
+	 * exit statements.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param array<int, array{0: int|string, 1: string}> $tokens The tokens, without whitespace and comments.
+	 * @param int                                         $index The position of the token to check.
+	 * @return bool True if the token is an exit or die statement, false otherwise.
+	 */
+	private function is_exit_token( array $tokens, $index ) {
+		if ( ! isset( $tokens[ $index ] ) || T_EXIT !== $tokens[ $index ][0] || $this->follows_non_call_token( $tokens, $index ) ) {
+			return false;
+		}
+
+		$is_named_argument = isset( $tokens[ $index + 1 ] )
+			&& ':' === $tokens[ $index + 1 ][0]
+			&& $index > 0
+			&& in_array( $tokens[ $index - 1 ][0], array( '(', ',' ), true );
+
+		return ! $is_named_argument;
+	}
+
+	/**
+	 * Checks if the token before a name shows that the name is a member or a declaration, not a plain call.
+	 *
+	 * That is the case after `->`, `?->`, `::`, `function`, `function &` and `new`.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param array<int, array{0: int|string, 1: string}> $tokens The tokens, without whitespace and comments.
+	 * @param int                                         $start The position of the first token of the name.
+	 * @return bool True if the name is a member or declaration name, false otherwise.
+	 */
+	private function follows_non_call_token( array $tokens, $start ) {
+		if ( $start < 1 ) {
+			return false;
+		}
+
+		$previous = $tokens[ $start - 1 ][0];
+
+		// A by-reference declaration: function &name().
+		if ( '&' === $previous && $start > 1 && T_FUNCTION === $tokens[ $start - 2 ][0] ) {
+			return true;
+		}
+
+		$not_a_call = array( T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW );
+		if ( defined( 'T_NULLSAFE_OBJECT_OPERATOR' ) ) {
+			$not_a_call[] = constant( 'T_NULLSAFE_OBJECT_OPERATOR' );
+		}
+
+		return in_array( $previous, $not_a_call, true );
 	}
 
 	/**
@@ -521,16 +624,7 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 			return false;
 		}
 
-		if ( 0 === $start ) {
-			return true;
-		}
-
-		$not_a_call = array( T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW );
-		if ( defined( 'T_NULLSAFE_OBJECT_OPERATOR' ) ) {
-			$not_a_call[] = constant( 'T_NULLSAFE_OBJECT_OPERATOR' );
-		}
-
-		return ! in_array( $tokens[ $start - 1 ][0], $not_a_call, true );
+		return ! $this->follows_non_call_token( $tokens, $start );
 	}
 
 	/**
