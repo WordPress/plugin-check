@@ -141,11 +141,11 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 				}
 			}
 		} catch ( Error $e ) {
-			// Fall through to token-based detection.
+			// Fall through to regex-based detection.
 		}
 
-		// Fallback to token-based detection.
-		return $this->has_direct_access_protection_tokens( $contents );
+		// Fallback to regex-based detection.
+		return $this->has_direct_access_protection_regex( $contents );
 	}
 
 	/**
@@ -308,323 +308,55 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 	}
 
 	/**
-	 * Checks if a file has proper direct access protection using PHP tokens.
-	 *
-	 * This is the fallback when the AST check finds nothing, for example when the file cannot be parsed.
-	 * It reads PHP tokens instead of raw text, so the words exit, die, defined or wp_die inside strings,
-	 * comments, variable names and property names never count. Only the first 50 lines are checked.
-	 *
-	 * Accepted guards, for the ABSPATH and WPINC constants:
-	 * - `defined( 'ABSPATH' ) || exit;` and the `or die` form.
-	 * - `if ( ! defined( 'ABSPATH' ) ) exit;`.
-	 * - `if ( ! defined( 'ABSPATH' ) ) { ... }` when the block contains an exit, die or wp_die() call.
+	 * Checks if a file has proper direct access protection using regex.
 	 *
 	 * @since 1.9.0
-	 * @since 2.2.0 Reads PHP tokens instead of regular expressions.
 	 *
 	 * @param string $contents The file contents.
 	 * @return bool True if protection found, false otherwise.
 	 */
-	private function has_direct_access_protection_tokens( $contents ) {
-		$tokens = $this->get_guard_tokens( $contents );
-		$count  = count( $tokens );
+	private function has_direct_access_protection_regex( $contents ) {
+		// Remove the opening PHP tag if present.
+		$contents = preg_replace( '/^<\?php\s*/i', '', $contents );
 
-		for ( $i = 0; $i < $count; $i++ ) {
-			if ( $this->is_expression_guard( $tokens, $i ) || $this->is_statement_guard( $tokens, $i ) ) {
-				return true;
-			}
-		}
+		// Get first 50 lines to check for guards.
+		$lines       = explode( "\n", $contents );
+		$first_lines = array_slice( $lines, 0, 50 );
+		$beginning   = implode( "\n", $first_lines );
 
-		return false;
-	}
+		// Clean up the content.
+		$without_comments = preg_replace( '#/\*.*?\*/#s', '', $beginning );
+		$without_comments = preg_replace( '#//.*$#m', '', $without_comments );
+		$without_comments = preg_replace( '#^\s*\*\s.*$#m', '', $without_comments );
+		$without_comments = preg_replace( '/\n\s*\n\s*\n/', "\n\n", $without_comments );
+		$without_comments = trim( $without_comments );
 
-	/**
-	 * Gets the tokens of the first 50 lines of a file, without whitespace and comments.
-	 *
-	 * Every token becomes `array( id, text )`, single characters included, so that callers can read
-	 * `$token[0]` for every token.
-	 *
-	 * @since 2.2.0
-	 *
-	 * @param string $contents The file contents.
-	 * @return array<int, array{0: int|string, 1: string}> The tokens.
-	 */
-	private function get_guard_tokens( $contents ) {
-		$beginning = implode( "\n", array_slice( explode( "\n", $contents ), 0, 50 ) );
-		$tokens    = array();
-
-		foreach ( token_get_all( $beginning ) as $token ) {
-			if ( ! is_array( $token ) ) {
-				$tokens[] = array( $token, $token );
-			} elseif ( ! in_array( $token[0], array( T_WHITESPACE, T_COMMENT, T_DOC_COMMENT ), true ) ) {
-				$tokens[] = $token;
-			}
-		}
-
-		return $tokens;
-	}
-
-	/**
-	 * Checks if the tokens at a position are an expression guard, such as `defined( 'ABSPATH' ) || exit;`.
-	 *
-	 * @since 2.2.0
-	 *
-	 * @param array<int, array{0: int|string, 1: string}> $tokens The tokens, without whitespace and comments.
-	 * @param int                                         $index The position to check.
-	 * @return bool True if an expression guard starts at the position, false otherwise.
-	 */
-	private function is_expression_guard( array $tokens, $index ) {
-		$end = $this->get_defined_guard_call_end( $tokens, $index );
-
-		return false !== $end
-			&& isset( $tokens[ $end + 1 ] )
-			&& in_array( $tokens[ $end ][0], array( T_BOOLEAN_OR, T_LOGICAL_OR ), true )
-			&& $this->is_exit_token( $tokens, $end + 1 );
-	}
-
-	/**
-	 * Checks if the tokens at a position are a statement guard.
-	 *
-	 * Accepts `if ( ! defined( 'ABSPATH' ) ) exit;` and `if ( ! defined( 'ABSPATH' ) ) { ... }`, where the
-	 * block contains an exit, die or wp_die() call.
-	 *
-	 * @since 2.2.0
-	 *
-	 * @param array<int, array{0: int|string, 1: string}> $tokens The tokens, without whitespace and comments.
-	 * @param int                                         $index The position to check.
-	 * @return bool True if a statement guard starts at the position, false otherwise.
-	 */
-	private function is_statement_guard( array $tokens, $index ) {
-		if ( T_IF !== $tokens[ $index ][0] || ! isset( $tokens[ $index + 2 ] ) || '(' !== $tokens[ $index + 1 ][0] || '!' !== $tokens[ $index + 2 ][0] ) {
-			return false;
-		}
-
-		$call = $index + 3;
-		if ( isset( $tokens[ $call ] ) && T_NS_SEPARATOR === $tokens[ $call ][0] ) {
-			++$call;
-		}
-
-		$end = $this->get_defined_guard_call_end( $tokens, $call );
-		if ( false === $end || ! isset( $tokens[ $end + 1 ] ) || ')' !== $tokens[ $end ][0] ) {
-			return false;
-		}
-
-		return $this->is_exit_token( $tokens, $end + 1 )
-			|| ( '{' === $tokens[ $end + 1 ][0] && $this->block_has_exit( $tokens, $end + 2 ) );
-	}
-
-	/**
-	 * Gets the position after a `defined( 'ABSPATH' )` or `defined( 'WPINC' )` call in a token list.
-	 *
-	 * Named arguments, such as `defined( constant_name: 'ABSPATH' )`, are accepted. The constant name is
-	 * matched without regard to case, as the previous regular expressions did.
-	 *
-	 * @since 2.2.0
-	 *
-	 * @param array<int, array{0: int|string, 1: string}> $tokens The tokens, without whitespace and comments.
-	 * @param int                                         $index The position of the function name token.
-	 * @return int|false The position of the token after the closing parenthesis, or false if there is no such call.
-	 */
-	private function get_defined_guard_call_end( array $tokens, $index ) {
-		if ( ! $this->is_global_function_call( $tokens, $index, 'defined' ) ) {
-			return false;
-		}
-
-		$position = $index + 2;
-
-		// PHP 8 named argument.
-		if ( isset( $tokens[ $position + 1 ] ) && T_STRING === $tokens[ $position ][0] && 'constant_name' === strtolower( $tokens[ $position ][1] ) && ':' === $tokens[ $position + 1 ][0] ) {
-			$position += 2;
-		}
-
-		if ( ! isset( $tokens[ $position + 1 ] ) || T_CONSTANT_ENCAPSED_STRING !== $tokens[ $position ][0] || ')' !== $tokens[ $position + 1 ][0] ) {
-			return false;
-		}
-
-		$constant = trim( $tokens[ $position ][1], '\'"' );
-		if ( 0 !== strcasecmp( $constant, 'ABSPATH' ) && 0 !== strcasecmp( $constant, 'WPINC' ) ) {
-			return false;
-		}
-
-		return $position + 2;
-	}
-
-	/**
-	 * Checks if a block of tokens contains an exit, die or wp_die() call.
-	 *
-	 * Reads from the token after the opening brace to the matching closing brace. An exit inside a nested
-	 * block still counts. Words inside strings and variable names are not exit tokens, so they do not count.
-	 *
-	 * @since 2.2.0
-	 *
-	 * @param array<int, array{0: int|string, 1: string}> $tokens The tokens, without whitespace and comments.
-	 * @param int                                         $index The position of the first token inside the block.
-	 * @return bool True if the block contains an exit or die statement or a wp_die() call, false otherwise.
-	 */
-	private function block_has_exit( array $tokens, $index ) {
-		$count = count( $tokens );
-		$depth = 0;
-
-		for ( $i = $index; $i < $count; $i++ ) {
-			$id = $tokens[ $i ][0];
-
-			if ( '{' === $id || T_CURLY_OPEN === $id || T_DOLLAR_OPEN_CURLY_BRACES === $id ) {
-				++$depth;
-			} elseif ( '}' === $id ) {
-				if ( 0 === $depth ) {
-					return false;
-				}
-				--$depth;
-			} elseif ( in_array( $id, array( T_FUNCTION, T_FN, T_CLASS, T_INTERFACE, T_TRAIT ), true ) ) {
-				// Code in a function, closure or class declared here does not run with the guard.
-				$i = $this->skip_declaration( $tokens, $i );
-			} elseif ( $this->is_exit_token( $tokens, $i ) || $this->is_global_function_call( $tokens, $i, 'wp_die' ) ) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	/**
-	 * Gets the position of the last token of a function, closure, arrow function or class declaration.
-	 *
-	 * Skips the parameters and the body, so that an exit inside them is not mistaken for an exit of the
-	 * guard. A `Foo::class` constant is not a declaration, and its position is returned as it is.
-	 *
-	 * @since 2.2.0
-	 *
-	 * @param array<int, array{0: int|string, 1: string}> $tokens The tokens, without whitespace and comments.
-	 * @param int                                         $index The position of the function, fn, class, interface or trait token.
-	 * @return int The position of the last token of the declaration.
-	 */
-	private function skip_declaration( array $tokens, $index ) {
-		if ( T_CLASS === $tokens[ $index ][0] && $index > 0 && T_DOUBLE_COLON === $tokens[ $index - 1 ][0] ) {
-			return $index;
-		}
-
-		$count = count( $tokens );
-		$depth = 0;
-		$arrow = T_FN === $tokens[ $index ][0];
-
-		for ( $i = $index + 1; $i < $count; $i++ ) {
-			$id = $tokens[ $i ][0];
-
-			if ( in_array( $id, array( '{', '(', '[', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES ), true ) ) {
-				++$depth;
-			} elseif ( in_array( $id, array( '}', ')', ']' ), true ) ) {
-				if ( 0 === $depth ) {
-					// A closing token of the outer code, so the declaration ended before it.
-					return $i - 1;
-				}
-				--$depth;
-				if ( 0 === $depth && '}' === $id && ! $arrow ) {
-					return $i;
-				}
-			} elseif ( 0 === $depth && ( ';' === $id || ( $arrow && ',' === $id ) ) ) {
-				return $i;
-			}
-		}
-
-		return $count;
-	}
-
-	/**
-	 * Checks if a token is an exit or die statement.
-	 *
-	 * PHP reads the words exit and die as the same token wherever they appear. So a method name, such as
-	 * `Handler::exit()`, a method declaration and a named argument, such as `log( exit: false )`, are not
-	 * exit statements.
-	 *
-	 * @since 2.2.0
-	 *
-	 * @param array<int, array{0: int|string, 1: string}> $tokens The tokens, without whitespace and comments.
-	 * @param int                                         $index The position of the token to check.
-	 * @return bool True if the token is an exit or die statement, false otherwise.
-	 */
-	private function is_exit_token( array $tokens, $index ) {
-		if ( ! isset( $tokens[ $index ] ) || T_EXIT !== $tokens[ $index ][0] || $this->follows_non_call_token( $tokens, $index ) ) {
-			return false;
-		}
-
-		$is_named_argument = isset( $tokens[ $index + 1 ] )
-			&& ':' === $tokens[ $index + 1 ][0]
-			&& $index > 0
-			&& in_array( $tokens[ $index - 1 ][0], array( '(', ',' ), true );
-
-		return ! $is_named_argument;
-	}
-
-	/**
-	 * Checks if the token before a name shows that the name is a member or a declaration, not a plain call.
-	 *
-	 * That is the case after `->`, `?->`, `::`, `function`, `function &` and `new`.
-	 *
-	 * @since 2.2.0
-	 *
-	 * @param array<int, array{0: int|string, 1: string}> $tokens The tokens, without whitespace and comments.
-	 * @param int                                         $start The position of the first token of the name.
-	 * @return bool True if the name is a member or declaration name, false otherwise.
-	 */
-	private function follows_non_call_token( array $tokens, $start ) {
-		if ( $start < 1 ) {
-			return false;
-		}
-
-		$previous = $tokens[ $start - 1 ][0];
-
-		// A by-reference declaration: function &name().
-		if ( '&' === $previous && $start > 1 && T_FUNCTION === $tokens[ $start - 2 ][0] ) {
+		// Pattern 1: defined( 'ABSPATH' ) || exit; or defined( constant_name: 'ABSPATH' ) || exit;.
+		if ( preg_match( "/defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]ABSPATH['\"]\s*\)\s*(?:\|\||or)\s*(?:exit|die)\s*(?:\([^)]*\))?\s*;/i", $without_comments ) ) {
 			return true;
 		}
 
-		$not_a_call = array( T_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW );
-		if ( defined( 'T_NULLSAFE_OBJECT_OPERATOR' ) ) {
-			$not_a_call[] = constant( 'T_NULLSAFE_OBJECT_OPERATOR' );
+		// Pattern 2: defined( 'WPINC' ) || exit; or defined( constant_name: 'WPINC' ) || exit;.
+		if ( preg_match( "/defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]WPINC['\"]\s*\)\s*(?:\|\||or)\s*(?:exit|die)\s*(?:\([^)]*\))?\s*;/i", $without_comments ) ) {
+			return true;
 		}
 
-		return in_array( $previous, $not_a_call, true );
-	}
-
-	/**
-	 * Checks if a token starts a call to a global function with the given name.
-	 *
-	 * Accepts `name(` and `\name(`. A method, a static method, a namespaced function, a function
-	 * declaration or a `new` expression with the same name is not a call to the global function.
-	 *
-	 * @since 2.2.0
-	 *
-	 * @param array<int, array{0: int|string, 1: string}> $tokens The tokens, without whitespace and comments.
-	 * @param int                                         $index The position of the token to check.
-	 * @param string                                      $name  The function name, in lower case.
-	 * @return bool True if the token is a call to the global function, false otherwise.
-	 */
-	private function is_global_function_call( array $tokens, $index, $name ) {
-		if ( ! isset( $tokens[ $index ], $tokens[ $index + 1 ] ) || '(' !== $tokens[ $index + 1 ][0] ) {
-			return false;
+		// Pattern 3: if ( ! defined( 'ABSPATH' ) ) exit; or if ( ! defined( constant_name: 'ABSPATH' ) ) exit;.
+		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]ABSPATH['\"]\s*\)\s*\)\s*(?:exit|die|\{[^}]*(?<![\w$])(?:exit|die)\s*(?:;|\(|\?>))/i", $without_comments ) ) {
+			return true;
 		}
 
-		$token = $tokens[ $index ];
-		$start = $index;
-
-		if ( T_STRING === $token[0] ) {
-			if ( strtolower( $token[1] ) !== $name ) {
-				return false;
-			}
-
-			// PHP 7.4 reads \name as a separator and a string. A separator after a name is a namespaced call.
-			if ( $index > 0 && T_NS_SEPARATOR === $tokens[ $index - 1 ][0] ) {
-				$start = $index - 1;
-				if ( $start > 0 && in_array( $tokens[ $start - 1 ][0], array( T_STRING, T_NS_SEPARATOR, T_NAMESPACE ), true ) ) {
-					return false;
-				}
-			}
-		} elseif ( ! defined( 'T_NAME_FULLY_QUALIFIED' ) || constant( 'T_NAME_FULLY_QUALIFIED' ) !== $token[0] || strtolower( $token[1] ) !== '\\' . $name ) {
-			// PHP 8 reads \name as one token.
-			return false;
+		// Pattern 4: if ( ! defined( 'WPINC' ) ) exit; or if ( ! defined( constant_name: 'WPINC' ) ) exit;.
+		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]WPINC['\"]\s*\)\s*\)\s*(?:exit|die|\{[^}]*(?<![\w$])(?:exit|die)\s*(?:;|\(|\?>))/i", $without_comments ) ) {
+			return true;
 		}
 
-		return ! $this->follows_non_call_token( $tokens, $start );
+		// Pattern 5: if ( ! defined( 'ABSPATH' ) ) { die(); } or if ( ! defined( constant_name: 'ABSPATH' ) ) { die(); }.
+		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"](?:ABSPATH|WPINC)['\"]\s*\)\s*\)\s*\{[^}]*die\s*\(/i", $without_comments ) ) {
+			return true;
+		}
+
+		return false;
 	}
 
 	/**

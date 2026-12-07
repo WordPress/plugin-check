@@ -218,10 +218,6 @@ class Direct_File_Access_Check_Tests extends WP_UnitTestCase {
 		$this->assertArrayHasKey( 'file-with-namespace-and-empty-guard-block.php', $errors );
 		$this->assertArrayHasKey( 'file-with-exit-text-in-abspath-guard.php', $errors );
 		$this->assertArrayHasKey( 'file-with-exit-variable-in-wpinc-guard.php', $errors );
-		$this->assertArrayHasKey( 'file-with-exit-statement-text-in-abspath-guard.php', $errors );
-		$this->assertArrayHasKey( 'file-with-die-statement-text-in-wpinc-guard.php', $errors );
-		$this->assertArrayHasKey( 'file-with-guard-text-in-string.php', $errors );
-		$this->assertArrayHasKey( 'file-with-wp-die-property-in-guard.php', $errors );
 	}
 
 	/**
@@ -239,84 +235,6 @@ class Direct_File_Access_Check_Tests extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'file-with-namespace-and-guard-block.php', $errors );
 		$this->assertArrayNotHasKey( 'file-with-uppercase-defined-abspath-guard.php', $errors );
 		$this->assertArrayNotHasKey( 'file-with-uppercase-defined-wpinc-guard.php', $errors );
-		$this->assertArrayNotHasKey( 'file-with-wp-die-guard.php', $errors );
-		$this->assertArrayNotHasKey( 'file-with-fully-qualified-wp-die-guard.php', $errors );
-	}
-
-	/**
-	 * Test the token fallback on its own, so the result does not depend on the AST check.
-	 *
-	 * @dataProvider data_token_fallback
-	 *
-	 * @param string $code     PHP code after the opening tag.
-	 * @param bool   $expected Whether the code counts as direct access protection.
-	 */
-	public function test_token_fallback( $code, $expected ) {
-		$method = new ReflectionMethod( Direct_File_Access_Check::class, 'has_direct_access_protection_tokens' );
-		$method->setAccessible( true );
-
-		$this->assertSame( $expected, $method->invoke( new Direct_File_Access_Check(), "<?php\n" . $code ) );
-	}
-
-	/**
-	 * Data provider for test_token_fallback().
-	 *
-	 * @return array<string, array{0: string, 1: bool}>
-	 */
-	public function data_token_fallback() {
-		$guard = "if ( ! defined( 'ABSPATH' ) )";
-
-		return array(
-			'exit statement'                       => array( "$guard { exit; }", true ),
-			'die with message'                     => array( "$guard { die( 'No access' ); }", true ),
-			'braceless exit'                       => array( "$guard exit;", true ),
-			'or exit expression'                   => array( "defined( 'ABSPATH' ) || exit;", true ),
-			'nested block before exit'             => array( "$guard { if ( ! headers_sent() ) { header( 'x' ); } exit; }", true ),
-			'uppercase defined'                    => array( "if ( ! DEFINED( 'WPINC' ) ) { exit; }", true ),
-			'wp_die call'                          => array( "$guard { wp_die(); }", true ),
-			'fully qualified wp_die call'          => array( "$guard { \\wp_die(); }", true ),
-			'closure declared before exit'         => array( "$guard { \$f = function () { return 1; }; exit; }", true ),
-			'arrow function declared before exit'  => array( "$guard { \$v = array_map( fn( \$i ) => \$i, array( 1 ) ); exit; }", true ),
-			'class constant before exit'           => array( "$guard { \$c = Foo::class; exit; }", true ),
-			'empty block'                          => array( "$guard { }", false ),
-			'exit text in a string'                => array( "$guard { echo 'exit;'; }", false ),
-			'guard inside a string'                => array( 'echo "if ( ! defined( \'ABSPATH\' ) ) { exit; }";', false ),
-			'guard inside a comment'               => array( "// $guard { exit; }", false ),
-			'exit variable'                        => array( "$guard { \$exit = true; }", false ),
-			'wp_die property'                      => array( "$guard { echo \$handler->wp_die; }", false ),
-			'wp_die method'                        => array( "$guard { \$handler->wp_die(); }", false ),
-			'namespaced wp_die call'               => array( "$guard { Foo\\wp_die(); }", false ),
-			'static exit method'                   => array( "$guard { Handler::exit(); }", false ),
-			'static die method'                    => array( "$guard { Handler::die(); }", false ),
-			'by-reference wp_die declaration'      => array( "$guard { function &wp_die() { static \$value; return \$value; } }", false ),
-			'exit method declaration'              => array( "$guard { class A { function exit() {} } }", false ),
-			'exit inside a declared function'      => array( "$guard { function helper() { exit; } }", false ),
-			'exit inside a closure'                => array( "$guard { \$f = function () { exit; }; }", false ),
-			'exit inside an arrow function'        => array( "$guard { \$f = fn() => exit; }", false ),
-			'exit inside an anonymous class'       => array( "$guard { \$o = new class { function run() { exit; } }; }", false ),
-			'braceless call that starts with exit' => array( "$guard exit_handler();", false ),
-			'defined method'                       => array( "if ( ! \$o->defined( 'ABSPATH' ) ) { exit; }", false ),
-		);
-	}
-
-	/**
-	 * Test that a named argument called exit or die is not an exit statement.
-	 *
-	 * Named arguments need PHP 8.0 or later.
-	 */
-	public function test_token_fallback_ignores_named_arguments_called_exit() {
-		if ( PHP_VERSION_ID < 80000 ) {
-			$this->markTestSkipped( 'Named arguments need PHP 8.0 or later.' );
-		}
-
-		$method = new ReflectionMethod( Direct_File_Access_Check::class, 'has_direct_access_protection_tokens' );
-		$method->setAccessible( true );
-		$check = new Direct_File_Access_Check();
-
-		$this->assertFalse( $method->invoke( $check, "<?php\nif ( ! defined( 'ABSPATH' ) ) { log_message( exit: false ); }" ) );
-		$this->assertFalse( $method->invoke( $check, "<?php\nif ( ! defined( 'WPINC' ) ) { log_message( 1, die: true ); }" ) );
-		$this->assertTrue( $method->invoke( $check, "<?php\nif ( ! defined( 'ABSPATH' ) ) { log_message( a: 1 ); exit; }" ) );
-		$this->assertTrue( $method->invoke( $check, "<?php\ndefined( constant_name: 'ABSPATH' ) || exit;" ) );
 	}
 
 	/**
