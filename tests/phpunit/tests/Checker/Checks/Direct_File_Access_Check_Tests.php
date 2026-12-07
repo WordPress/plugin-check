@@ -216,6 +216,8 @@ class Direct_File_Access_Check_Tests extends WP_UnitTestCase {
 		$this->assertArrayHasKey( 'file-with-empty-braces-abspath-guard.php', $errors );
 		$this->assertArrayHasKey( 'file-with-empty-wpinc-guard-block.php', $errors );
 		$this->assertArrayHasKey( 'file-with-namespace-and-empty-guard-block.php', $errors );
+		$this->assertArrayHasKey( 'file-with-exit-text-in-abspath-guard.php', $errors );
+		$this->assertArrayHasKey( 'file-with-exit-variable-in-wpinc-guard.php', $errors );
 	}
 
 	/**
@@ -231,6 +233,8 @@ class Direct_File_Access_Check_Tests extends WP_UnitTestCase {
 		$errors = $check_result->get_errors();
 
 		$this->assertArrayNotHasKey( 'file-with-namespace-and-guard-block.php', $errors );
+		$this->assertArrayNotHasKey( 'file-with-uppercase-defined-abspath-guard.php', $errors );
+		$this->assertArrayNotHasKey( 'file-with-uppercase-defined-wpinc-guard.php', $errors );
 	}
 
 	/**

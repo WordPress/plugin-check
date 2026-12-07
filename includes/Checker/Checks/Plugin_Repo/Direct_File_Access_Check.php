@@ -263,7 +263,7 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 		$class = get_class( $expr );
 		if ( 'PhpParser\Node\Expr\FuncCall' === $class ) {
 			// @phpstan-ignore-next-line Access to property $name on PhpParser\Node\Expr\FuncCall.
-			if ( ! empty( $expr->name ) && $expr->name instanceof Node\Name && 'defined' === $expr->name->toString() ) {
+			if ( ! empty( $expr->name ) && $expr->name instanceof Node\Name && 'defined' === strtolower( $expr->name->toString() ) ) {
 				// @phpstan-ignore-next-line Access to property $args on PhpParser\Node\Expr\FuncCall.
 				if ( ! empty( $expr->args[0]->value ) && 'PhpParser\Node\Scalar\String_' === get_class( $expr->args[0]->value ) ) {
 					// @phpstan-ignore-next-line Access to property $value on PhpParser\Node\Scalar\String_.
@@ -342,12 +342,12 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 		}
 
 		// Pattern 3: if ( ! defined( 'ABSPATH' ) ) exit; or if ( ! defined( constant_name: 'ABSPATH' ) ) exit;.
-		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]ABSPATH['\"]\s*\)\s*\)\s*(?:exit|die|\{[^}]*\b(?:exit|die)\b)/i", $without_comments ) ) {
+		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]ABSPATH['\"]\s*\)\s*\)\s*(?:exit|die|\{[^}]*(?<![\w$])(?:exit|die)\s*(?:;|\(|\?>))/i", $without_comments ) ) {
 			return true;
 		}
 
 		// Pattern 4: if ( ! defined( 'WPINC' ) ) exit; or if ( ! defined( constant_name: 'WPINC' ) ) exit;.
-		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]WPINC['\"]\s*\)\s*\)\s*(?:exit|die|\{[^}]*\b(?:exit|die)\b)/i", $without_comments ) ) {
+		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]WPINC['\"]\s*\)\s*\)\s*(?:exit|die|\{[^}]*(?<![\w$])(?:exit|die)\s*(?:;|\(|\?>))/i", $without_comments ) ) {
 			return true;
 		}
 
