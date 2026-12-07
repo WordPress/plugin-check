@@ -342,18 +342,58 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 		}
 
 		// Pattern 3: if ( ! defined( 'ABSPATH' ) ) exit; or if ( ! defined( constant_name: 'ABSPATH' ) ) exit;.
-		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]ABSPATH['\"]\s*\)\s*\)\s*(?:exit|die|\{[^}]*(?<![\w$])(?:exit|die)\s*(?:;|\(|\?>))/i", $without_comments ) ) {
+		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]ABSPATH['\"]\s*\)\s*\)\s*(?:exit|die)/i", $without_comments ) ) {
 			return true;
 		}
 
 		// Pattern 4: if ( ! defined( 'WPINC' ) ) exit; or if ( ! defined( constant_name: 'WPINC' ) ) exit;.
-		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]WPINC['\"]\s*\)\s*\)\s*(?:exit|die|\{[^}]*(?<![\w$])(?:exit|die)\s*(?:;|\(|\?>))/i", $without_comments ) ) {
+		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]WPINC['\"]\s*\)\s*\)\s*(?:exit|die)/i", $without_comments ) ) {
 			return true;
 		}
 
-		// Pattern 5: if ( ! defined( 'ABSPATH' ) ) { die(); } or if ( ! defined( constant_name: 'ABSPATH' ) ) { die(); }.
-		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"](?:ABSPATH|WPINC)['\"]\s*\)\s*\)\s*\{[^}]*die\s*\(/i", $without_comments ) ) {
+		// Braced guards: if ( ! defined( 'ABSPATH' ) ) { ... exit; ... }, checked with PHP tokens so strings and variables are ignored.
+		if ( $this->has_exit_in_braced_guard( $without_comments ) ) {
 			return true;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Checks if a braced `if ( ! defined( 'ABSPATH' | 'WPINC' ) ) { ... }` guard contains an exit or die statement.
+	 *
+	 * Uses PHP tokens so that the words exit and die inside strings, comments or variable names do not count.
+	 * A wp_die() call is accepted too, as the previous regex did.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param string $contents The file contents, without the opening PHP tag.
+	 * @return bool True if a guard body contains an exit or die token, false otherwise.
+	 */
+	private function has_exit_in_braced_guard( $contents ) {
+		$pattern = "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"](?:ABSPATH|WPINC)['\"]\s*\)\s*\)\s*\{/i";
+
+		if ( ! preg_match_all( $pattern, $contents, $matches, PREG_OFFSET_CAPTURE ) ) {
+			return false;
+		}
+
+		foreach ( $matches[0] as $match ) {
+			$tokens = token_get_all( '<?php ' . substr( $contents, $match[1] + strlen( $match[0] ) ) );
+			$depth  = 0;
+
+			foreach ( $tokens as $token ) {
+				if ( '{' === $token || ( is_array( $token ) && in_array( $token[0], array( T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES ), true ) ) ) {
+					++$depth;
+				} elseif ( '}' === $token ) {
+					if ( 0 === $depth ) {
+						// End of the guard body.
+						break;
+					}
+					--$depth;
+				} elseif ( is_array( $token ) && ( T_EXIT === $token[0] || ( T_STRING === $token[0] && 'wp_die' === strtolower( $token[1] ) ) ) ) {
+					return true;
+				}
+			}
 		}
 
 		return false;
