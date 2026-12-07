@@ -101,16 +101,6 @@ jobs:
         run: |
           echo "${PWD}/vendor/bin" >> $GITHUB_PATH
 
-      - name: Install WP-CLI
-        run: |
-          # Pinned to 2.x: the plugin's dev dependencies lock wp-cli/php-cli-tools 0.12,
-          # whose cli\Table lacks methods that the WP-CLI 3.x phar calls.
-          curl -fsSL -o wp-cli.phar https://github.com/wp-cli/wp-cli/releases/download/v2.12.0/wp-cli-2.12.0.phar
-          chmod +x wp-cli.phar
-          mkdir -p bin
-          mv wp-cli.phar bin/wp
-          echo "WP_CLI_BIN_DIR=${PWD}/bin" >> $GITHUB_ENV
-
       - name: Update PHPUnit to get latest php-code-coverage library
         if: ${{ matrix.coverage == true }}
         # phpunit/phpunit has to be updated as the one in use provides an older version of phpunit/php-code-coverage,
