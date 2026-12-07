@@ -326,11 +326,33 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 	 * @return bool True if protection found, false otherwise.
 	 */
 	private function has_direct_access_protection_tokens( $contents ) {
-		// Get first 50 lines to check for guards.
-		$beginning = implode( "\n", array_slice( explode( "\n", $contents ), 0, 50 ) );
+		$tokens = $this->get_guard_tokens( $contents );
+		$count  = count( $tokens );
 
-		// Drop whitespace and comments. Every token becomes array( id, text ), single characters included.
-		$tokens = array();
+		for ( $i = 0; $i < $count; $i++ ) {
+			if ( $this->is_expression_guard( $tokens, $i ) || $this->is_statement_guard( $tokens, $i ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Gets the tokens of the first 50 lines of a file, without whitespace and comments.
+	 *
+	 * Every token becomes `array( id, text )`, single characters included, so that callers can read
+	 * `$token[0]` for every token.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param string $contents The file contents.
+	 * @return array<int, array{0: int|string, 1: string}> The tokens.
+	 */
+	private function get_guard_tokens( $contents ) {
+		$beginning = implode( "\n", array_slice( explode( "\n", $contents ), 0, 50 ) );
+		$tokens    = array();
+
 		foreach ( token_get_all( $beginning ) as $token ) {
 			if ( ! is_array( $token ) ) {
 				$tokens[] = array( $token, $token );
@@ -339,43 +361,56 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 			}
 		}
 
-		$count = count( $tokens );
+		return $tokens;
+	}
 
-		for ( $i = 0; $i < $count; $i++ ) {
-			// Expression guard: defined( 'ABSPATH' ) || exit;.
-			$end = $this->get_defined_guard_call_end( $tokens, $i );
-			if ( false !== $end ) {
-				if ( isset( $tokens[ $end + 1 ] ) && in_array( $tokens[ $end ][0], array( T_BOOLEAN_OR, T_LOGICAL_OR ), true ) && T_EXIT === $tokens[ $end + 1 ][0] ) {
-					return true;
-				}
-				continue;
-			}
+	/**
+	 * Checks if the tokens at a position are an expression guard, such as `defined( 'ABSPATH' ) || exit;`.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param array<int, array{0: int|string, 1: string}> $tokens The tokens, without whitespace and comments.
+	 * @param int                                         $index The position to check.
+	 * @return bool True if an expression guard starts at the position, false otherwise.
+	 */
+	private function is_expression_guard( array $tokens, $index ) {
+		$end = $this->get_defined_guard_call_end( $tokens, $index );
 
-			// Statement guard: if ( ! defined( 'ABSPATH' ) ) exit; or if ( ! defined( 'ABSPATH' ) ) { ... }.
-			if ( T_IF !== $tokens[ $i ][0] || ! isset( $tokens[ $i + 2 ] ) || '(' !== $tokens[ $i + 1 ][0] || '!' !== $tokens[ $i + 2 ][0] ) {
-				continue;
-			}
+		return false !== $end
+			&& isset( $tokens[ $end + 1 ] )
+			&& in_array( $tokens[ $end ][0], array( T_BOOLEAN_OR, T_LOGICAL_OR ), true )
+			&& T_EXIT === $tokens[ $end + 1 ][0];
+	}
 
-			$call = $i + 3;
-			if ( isset( $tokens[ $call ] ) && T_NS_SEPARATOR === $tokens[ $call ][0] ) {
-				++$call;
-			}
-
-			$end = $this->get_defined_guard_call_end( $tokens, $call );
-			if ( false === $end || ! isset( $tokens[ $end + 1 ] ) || ')' !== $tokens[ $end ][0] ) {
-				continue;
-			}
-
-			if ( T_EXIT === $tokens[ $end + 1 ][0] ) {
-				return true;
-			}
-
-			if ( '{' === $tokens[ $end + 1 ][0] && $this->block_has_exit( $tokens, $end + 2 ) ) {
-				return true;
-			}
+	/**
+	 * Checks if the tokens at a position are a statement guard.
+	 *
+	 * Accepts `if ( ! defined( 'ABSPATH' ) ) exit;` and `if ( ! defined( 'ABSPATH' ) ) { ... }`, where the
+	 * block contains an exit, die or wp_die() call.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param array<int, array{0: int|string, 1: string}> $tokens The tokens, without whitespace and comments.
+	 * @param int                                         $index The position to check.
+	 * @return bool True if a statement guard starts at the position, false otherwise.
+	 */
+	private function is_statement_guard( array $tokens, $index ) {
+		if ( T_IF !== $tokens[ $index ][0] || ! isset( $tokens[ $index + 2 ] ) || '(' !== $tokens[ $index + 1 ][0] || '!' !== $tokens[ $index + 2 ][0] ) {
+			return false;
 		}
 
-		return false;
+		$call = $index + 3;
+		if ( isset( $tokens[ $call ] ) && T_NS_SEPARATOR === $tokens[ $call ][0] ) {
+			++$call;
+		}
+
+		$end = $this->get_defined_guard_call_end( $tokens, $call );
+		if ( false === $end || ! isset( $tokens[ $end + 1 ] ) || ')' !== $tokens[ $end ][0] ) {
+			return false;
+		}
+
+		return T_EXIT === $tokens[ $end + 1 ][0]
+			|| ( '{' === $tokens[ $end + 1 ][0] && $this->block_has_exit( $tokens, $end + 2 ) );
 	}
 
 	/**
