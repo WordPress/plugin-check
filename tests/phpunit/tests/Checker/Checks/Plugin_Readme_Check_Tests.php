@@ -341,21 +341,25 @@ class Plugin_Readme_Check_Tests extends WP_UnitTestCase {
 		};
 		add_filter( 'gettext', $translate, 10, 3 );
 
-		$readme_check  = new Plugin_Readme_Check();
-		$check_context = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-plugin-readme-errors-upgrade-notice/load.php' );
-		$check_result  = new Check_Result( $check_context );
+		try {
+			$readme_check  = new Plugin_Readme_Check();
+			$check_context = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-plugin-readme-errors-upgrade-notice/load.php' );
+			$check_result  = new Check_Result( $check_context );
 
-		$readme_check->run( $check_result );
+			$readme_check->run( $check_result );
 
-		$errors = $check_result->get_errors();
-
-		remove_filter( 'gettext', $translate );
-		remove_filter( 'wp_plugin_check_ignored_readme_warnings', '__return_empty_array' );
+			$errors = $check_result->get_errors();
+		} finally {
+			remove_filter( 'gettext', $translate );
+			remove_filter( 'wp_plugin_check_ignored_readme_warnings', '__return_empty_array' );
+		}
 
 		$tested_upto_error = array_values( wp_list_filter( $errors['readme.txt'][0][0], array( 'code' => 'missing_readme_header_tested' ) ) );
+		$this->assertCount( 1, $tested_upto_error );
 		$this->assertSame( 'The "Tested up to" header is missing in the readme file.', $tested_upto_error[0]['message'] );
 
 		$contributors_error = array_values( wp_list_filter( $errors['readme.txt'][0][0], array( 'code' => 'missing_readme_header_contributors' ) ) );
+		$this->assertCount( 1, $contributors_error );
 		$this->assertSame( 'The "Contributors" header is missing in the readme file.', $contributors_error[0]['message'] );
 	}
 
