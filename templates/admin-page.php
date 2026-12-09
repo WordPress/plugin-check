@@ -63,6 +63,12 @@
 									<?php echo esc_html( $label ); ?>
 								</label>
 							<?php endforeach; ?>
+							<?php if ( $has_experimental_checks ) { ?>
+								<label>
+									<input type="checkbox" value="include-experimental" id="plugin-check__include-experimental" data-label="<?php esc_attr_e( 'Experimental', 'plugin-check' ); ?>" />
+									<?php esc_html_e( 'Include Experimental Checks', 'plugin-check' ); ?>
+								</label>
+							<?php } ?>
 						</fieldset>
 
 						<fieldset id="plugin-check__types-container">
@@ -89,12 +95,6 @@
 								<input type="checkbox" value="use-pcpignore" id="plugin-check__use-pcpignore" data-label=".pcpignore" />
 								<?php esc_html_e( 'Use .pcpignore custom exclusions', 'plugin-check' ); ?>
 							</label>
-							<?php if ( $has_experimental_checks ) { ?>
-								<label>
-									<input type="checkbox" value="include-experimental" id="plugin-check__include-experimental" data-label="<?php esc_attr_e( 'Experimental', 'plugin-check' ); ?>" />
-									<?php esc_html_e( 'Include Experimental Checks', 'plugin-check' ); ?>
-								</label>
-							<?php } ?>
 						</fieldset>
 					</div>
 				</details>

@@ -1304,18 +1304,27 @@
 			escapeHtml( label ) +
 			'</span>';
 
-		const flags = getSelectedLabels(
-			[ useAi, usePcpignore, includeExperimental ].filter( Boolean )
+		// Experimental sits with the categories because it changes which checks run.
+		const categoryLabels = getSelectedLabels( categoriesList ).concat(
+			getSelectedLabels( [ includeExperimental ].filter( Boolean ) )
+		);
+		const aiLabels = getSelectedLabels( [ useAi ].filter( Boolean ) );
+		const exclusionLabels = getSelectedLabels(
+			[ usePcpignore ].filter( Boolean )
 		);
 
 		optionsSummary.innerHTML = [
-			chips( getSelectedLabels( categoriesList ) ) ||
+			chips( categoryLabels ) ||
 				offChip( __( 'No categories', 'plugin-check' ) ),
 			chips( getSelectedLabels( typesList ) ) ||
 				offChip( __( 'No types', 'plugin-check' ) ),
-			flags.length
-				? chips( flags )
-				: offChip( __( 'No exclusions', 'plugin-check' ) ),
+			[
+				chips( aiLabels ),
+				chips( exclusionLabels ) ||
+					offChip( __( 'No exclusions', 'plugin-check' ) ),
+			]
+				.filter( Boolean )
+				.join( ' ' ),
 		].join( ' <span class="plugin-check__options-sep">|</span> ' );
 	}
 
