@@ -213,6 +213,21 @@ class Dist_Ignore_Utility_Tests extends WP_UnitTestCase {
 		$this->assertSame( array( '/assets/c.map' ), $exclusions['files'] );
 	}
 
+	public function test_get_exclusions_does_not_follow_symlinked_directories() {
+		$plugin_dir = $this->make_plugin(
+			array( '*.map' ),
+			array( 'assets/c.map', 'load.php' )
+		);
+
+		if ( ! @symlink( $plugin_dir, $plugin_dir . '/loop' ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+			$this->markTestSkipped( 'Symlinks are not supported.' );
+		}
+
+		$exclusions = Dist_Ignore_Utility::get_exclusions( $plugin_dir );
+
+		$this->assertSame( array( '/assets/c.map' ), $exclusions['files'] );
+	}
+
 	public function test_get_exclusions_unreadable_file() {
 		$plugin_dir = $this->make_plugin( array( '/bin/' ), array( 'bin/build.php', 'load.php' ) );
 

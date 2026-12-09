@@ -337,7 +337,8 @@ class Dist_Ignore_Utility {
 	 * re-included file is still scanned.
 	 *
 	 * Directories the scan always skips, such as `vendor` and `node_modules`,
-	 * are not descended into either, since nothing inside them is scanned.
+	 * and symlinked directories, which the scan does not follow, are not
+	 * descended into either.
 	 *
 	 * @since 2.3.0
 	 *
@@ -369,7 +370,7 @@ class Dist_Ignore_Utility {
 				continue;
 			}
 
-			$can_descend = ! in_array( $item->getFilename(), $walk['always_skipped'], true );
+			$can_descend = ! $item->isLink() && ! in_array( $item->getFilename(), $walk['always_skipped'], true );
 
 			if ( $excluded && ( ! $walk['has_negations'] || ! $can_descend ) ) {
 				$exclusions['directories'][] = '/' . $relative_path;
