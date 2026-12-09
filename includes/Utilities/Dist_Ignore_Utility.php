@@ -183,11 +183,26 @@ class Dist_Ignore_Utility {
 	 * @since 2.3.0
 	 *
 	 * @param string $plugin_path Plugin directory or main plugin file path.
-	 * @param bool   $use_cache   Optional. Whether to reuse a recent result, see
-	 *                            {@see self::get_cached_exclusions()}. Default false.
 	 */
-	public static function apply_exclusions( $plugin_path, $use_cache = false ) {
-		Ignore_File_Utility::add_exclusions( $use_cache ? self::get_cached_exclusions( $plugin_path ) : self::get_exclusions( $plugin_path ) );
+	public static function apply_exclusions( $plugin_path ) {
+		Ignore_File_Utility::add_exclusions( self::get_exclusions( $plugin_path ) );
+	}
+
+	/**
+	 * Adds .distignore exclusions to the current scan, reusing a recent result.
+	 *
+	 * Same as {@see self::apply_exclusions()}, but the resolved exclusions are
+	 * reused across requests, see {@see self::get_cached_exclusions()}.
+	 *
+	 * This method must only be called by an explicit opt-in. It does not run
+	 * automatically, so WordPress.org scans retain every file.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param string $plugin_path Plugin directory or main plugin file path.
+	 */
+	public static function apply_cached_exclusions( $plugin_path ) {
+		Ignore_File_Utility::add_exclusions( self::get_cached_exclusions( $plugin_path ) );
 	}
 
 	/**

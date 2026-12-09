@@ -307,7 +307,7 @@ final class Admin_AJAX {
 				$pcpignore_warning = PCP_Ignore_Utility::get_warning();
 
 				// Each check is its own request; reuse the resolved list across them.
-				Dist_Ignore_Utility::apply_exclusions( $plugin_path, true );
+				Dist_Ignore_Utility::apply_cached_exclusions( $plugin_path );
 				$distignore_warning = Dist_Ignore_Utility::get_warning();
 			}
 			$runner->set_use_ai( $use_ai );
