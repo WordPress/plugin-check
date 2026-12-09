@@ -24,7 +24,7 @@
 			<# } #>
 		</span>
 	</summary>
-	<ul class="plugin-check__issues"></ul>
+	<ul class="plugin-check__issues">{{{ data.rows }}}</ul>
 	<# if ( data.moreLabel ) { #>
 		<div class="plugin-check__more">
 			<button type="button" class="button" data-show-more="{{ data.key }}">{{ data.moreLabel }}</button>

@@ -1840,14 +1840,11 @@
 									formatNumber( items.length - shown.length )
 								)
 							: '',
-				} ).replace(
-					'<ul class="plugin-check__issues"></ul>',
-					'<ul class="plugin-check__issues">' +
-						shown
-							.map( ( issue ) => renderIssue( issue, byCheck ) )
-							.join( '' ) +
-						'</ul>'
-				)
+					// Each row is rendered by its own template, which escapes it.
+					rows: shown
+						.map( ( issue ) => renderIssue( issue, byCheck ) )
+						.join( '' ),
+				} )
 			);
 		} );
 
