@@ -41,7 +41,7 @@ class Admin_AJAX_Tests extends WP_UnitTestCase {
 							5 => array(
 								array(
 									'code'    => 'error_code',
-									'message' => 'Found <code>eval()</code><script>alert(1)</script>',
+									'message' => 'Found <code>eval()</code><img src="x" onerror="alert(1)">',
 								),
 							),
 						),
@@ -82,7 +82,7 @@ class Admin_AJAX_Tests extends WP_UnitTestCase {
 			array(
 				'case_1' => array(
 					'is_false_positive' => true,
-					'reasoning'         => 'Safe <script>alert(1)</script>',
+					'reasoning'         => 'Safe <img src="x" onerror="alert(1)">',
 					'recommendation'    => 'Use <code>esc_html()</code><iframe src="x"></iframe>',
 					'file'              => 'plugin.php',
 				),
