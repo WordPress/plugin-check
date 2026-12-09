@@ -1223,6 +1223,7 @@
 		groupBy: 'file',
 		expanded: new Set(),
 		showAll: new Set(),
+		falsePositivesOpen: false,
 	};
 	let lastRunCategories = [];
 	let runningProgress = '';
@@ -1249,6 +1250,7 @@
 		reportState.search = '';
 		reportState.expanded.clear();
 		reportState.showAll.clear();
+		reportState.falsePositivesOpen = false;
 		runningProgress = '';
 		if ( searchInput ) {
 			searchInput.value = '';
@@ -1952,7 +1954,11 @@
 		const index = 'fp';
 		falsePositivesContainer.innerHTML = renderTemplate(
 			'plugin-check-results-false-positives',
-			{ index, count: formatNumber( issues.length ) }
+			{
+				index,
+				count: formatNumber( issues.length ),
+				open: reportState.falsePositivesOpen,
+			}
 		);
 
 		const container = document.getElementById(
@@ -2107,10 +2113,14 @@
 		'toggle',
 		( event ) => {
 			const group = event.target;
-			if (
-				! group.classList ||
-				! group.classList.contains( 'plugin-check__group' )
-			) {
+			if ( ! group.classList ) {
+				return;
+			}
+			if ( group.classList.contains( 'plugin-check__false-positives' ) ) {
+				reportState.falsePositivesOpen = group.open;
+				return;
+			}
+			if ( ! group.classList.contains( 'plugin-check__group' ) ) {
 				return;
 			}
 			if ( group.open ) {
