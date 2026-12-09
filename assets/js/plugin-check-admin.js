@@ -856,7 +856,6 @@
 					isSuccessMessage = false;
 				}
 				mergeAggregatedResults( results );
-				setRunningProgress( i + 1, checks.length );
 				renderReport();
 
 				// Collect AI stats across checks.
@@ -892,6 +891,9 @@
 			} catch {
 				// Ignore for now.
 			}
+
+			// Count the check as finished whether or not it succeeded.
+			setRunningProgress( i + 1, checks.length );
 		}
 
 		renderReport();
