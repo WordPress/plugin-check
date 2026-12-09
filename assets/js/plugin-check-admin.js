@@ -1676,7 +1676,7 @@
 	}
 
 	/**
-	 * Renders the list of failed checks in the sidebar.
+	 * Renders the list of checks that reported issues in the sidebar.
 	 *
 	 * @since 2.3.0
 	 *
@@ -1689,8 +1689,8 @@
 		checksCount.textContent = sprintf(
 			/* translators: %s: Number of checks that reported issues. */
 			_n(
-				'%s check failed',
-				'%s checks failed',
+				'%s check with issues',
+				'%s checks with issues',
 				checks.length,
 				'plugin-check'
 			),
