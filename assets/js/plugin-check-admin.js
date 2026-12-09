@@ -1553,15 +1553,23 @@
 		if ( actionable.length ) {
 			parts.push(
 				sprintf(
-					/* translators: 1: Number of issues, 2: Number of files. */
-					_n(
-						'%1$s issue in %2$s file',
-						'%1$s issues in %2$s files',
-						files.size,
-						'plugin-check'
+					/* translators: 1: Number of issues, e.g. "5 issues". 2: Number of files, e.g. "2 files". */
+					__( '%1$s in %2$s', 'plugin-check' ),
+					sprintf(
+						/* translators: %s: Number of issues. */
+						_n(
+							'%s issue',
+							'%s issues',
+							actionable.length,
+							'plugin-check'
+						),
+						formatNumber( actionable.length )
 					),
-					formatNumber( actionable.length ),
-					formatNumber( files.size )
+					sprintf(
+						/* translators: %s: Number of files. */
+						_n( '%s file', '%s files', files.size, 'plugin-check' ),
+						formatNumber( files.size )
+					)
 				)
 			);
 		}
