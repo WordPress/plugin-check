@@ -12,6 +12,22 @@ use WordPress\Plugin_Check\Utilities\Dist_Ignore_Utility;
 
 class Dist_Ignore_Utility_Tests extends WP_UnitTestCase {
 
+	/**
+	 * Temporary plugin directories created by a test.
+	 *
+	 * @var array
+	 */
+	private $temp_dirs = array();
+
+	public function tear_down() {
+		foreach ( $this->temp_dirs as $dir ) {
+			$this->remove_dir( $dir );
+		}
+		$this->temp_dirs = array();
+
+		parent::tear_down();
+	}
+
 	public function test_has_ignore_file() {
 		$this->assertTrue( Dist_Ignore_Utility::has_ignore_file( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-distignore' ) );
 		$this->assertTrue( Dist_Ignore_Utility::has_ignore_file( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-distignore/load.php' ) );
@@ -95,5 +111,143 @@ class Dist_Ignore_Utility_Tests extends WP_UnitTestCase {
 
 		$this->assertSame( 1, $results_with->get_error_count() );
 		$this->assertArrayHasKey( 'includes/shipped.php', $results_with->get_errors() );
+	}
+
+	public function test_get_exclusions_negation_inside_excluded_directory() {
+		$plugin_dir = $this->make_plugin(
+			array( '/bin/', '!/bin/keep.php' ),
+			array( 'bin/keep.php', 'bin/build.php', 'bin/tools/run.php', 'load.php' )
+		);
+
+		$exclusions = Dist_Ignore_Utility::get_exclusions( $plugin_dir );
+
+		// bin/keep.php ships, so it must be scanned; the rest of bin is excluded.
+		$this->assertSame( array( '/bin/tools' ), $exclusions['directories'] );
+		$this->assertSame( array( '/bin/build.php' ), $exclusions['files'] );
+	}
+
+	public function test_get_exclusions_negation_not_matching_collapses_directory() {
+		$plugin_dir = $this->make_plugin(
+			array( '/bin/', '!/bin/keep.php' ),
+			array( 'bin/build.php', 'load.php' )
+		);
+
+		$exclusions = Dist_Ignore_Utility::get_exclusions( $plugin_dir );
+
+		$this->assertSame( array( '/bin' ), $exclusions['directories'] );
+		$this->assertSame( array(), $exclusions['files'] );
+	}
+
+	public function test_get_exclusions_last_matching_rule_wins() {
+		$plugin_dir = $this->make_plugin(
+			array( '!/bin/keep.php', '/bin/' ),
+			array( 'bin/keep.php', 'bin/build.php', 'load.php' )
+		);
+
+		$exclusions = Dist_Ignore_Utility::get_exclusions( $plugin_dir );
+
+		$this->assertSame( array( '/bin' ), $exclusions['directories'] );
+		$this->assertSame( array(), $exclusions['files'] );
+	}
+
+	public function test_get_exclusions_directory_rule_does_not_match_file() {
+		$plugin_dir = $this->make_plugin(
+			array( 'docs/' ),
+			array( 'docs', 'lib/docs/readme.php', 'load.php' )
+		);
+
+		$exclusions = Dist_Ignore_Utility::get_exclusions( $plugin_dir );
+
+		$this->assertSame( array( '/lib/docs' ), $exclusions['directories'] );
+		$this->assertSame( array(), $exclusions['files'] );
+	}
+
+	public function test_get_exclusions_question_mark() {
+		$plugin_dir = $this->make_plugin(
+			array( 'file?.txt' ),
+			array( 'file1.txt', 'file10.txt', 'sub/file2.txt', 'load.php' )
+		);
+
+		$exclusions = Dist_Ignore_Utility::get_exclusions( $plugin_dir );
+
+		$this->assertSame( array( '/file1.txt', '/sub/file2.txt' ), $exclusions['files'] );
+	}
+
+	public function test_get_exclusions_leading_double_star() {
+		$plugin_dir = $this->make_plugin(
+			array( '**/fixtures' ),
+			array( 'fixtures/a.php', 'a/b/fixtures/c.php', 'load.php' )
+		);
+
+		$exclusions = Dist_Ignore_Utility::get_exclusions( $plugin_dir );
+
+		$this->assertSame( array( '/a/b/fixtures', '/fixtures' ), $exclusions['directories'] );
+	}
+
+	public function test_get_exclusions_ignores_empty_patterns() {
+		$plugin_dir = $this->make_plugin(
+			array( '/', '!', '!/', '# comment' ),
+			array( 'load.php' )
+		);
+
+		$exclusions = Dist_Ignore_Utility::get_exclusions( $plugin_dir );
+
+		$this->assertSame(
+			array(
+				'directories' => array(),
+				'files'       => array(),
+			),
+			$exclusions
+		);
+		$this->assertSame( '', Dist_Ignore_Utility::get_warning() );
+	}
+
+	public function test_get_exclusions_skips_always_ignored_directories() {
+		$plugin_dir = $this->make_plugin(
+			array( '*.map' ),
+			array( 'vendor/lib/a.map', 'node_modules/pkg/b.map', 'assets/c.map', 'load.php' )
+		);
+
+		$exclusions = Dist_Ignore_Utility::get_exclusions( $plugin_dir );
+
+		$this->assertSame( array( '/assets/c.map' ), $exclusions['files'] );
+	}
+
+	/**
+	 * Creates a temporary plugin directory with a .distignore file and empty files.
+	 *
+	 * @param array $rules .distignore lines.
+	 * @param array $files Relative file paths to create.
+	 * @return string The plugin directory.
+	 */
+	private function make_plugin( array $rules, array $files ) {
+		$plugin_dir = untrailingslashit( wp_normalize_path( get_temp_dir() ) ) . '/pcp-distignore-' . wp_generate_password( 8, false );
+		wp_mkdir_p( $plugin_dir );
+		$this->temp_dirs[] = $plugin_dir;
+
+		file_put_contents( $plugin_dir . '/.distignore', implode( "\n", $rules ) . "\n" );
+
+		foreach ( $files as $file ) {
+			wp_mkdir_p( dirname( $plugin_dir . '/' . $file ) );
+			file_put_contents( $plugin_dir . '/' . $file, '' );
+		}
+
+		return $plugin_dir;
+	}
+
+	/**
+	 * Removes a directory recursively, without following symlinks.
+	 *
+	 * @param string $dir Directory to remove.
+	 */
+	private function remove_dir( $dir ) {
+		foreach ( new FilesystemIterator( $dir, FilesystemIterator::SKIP_DOTS ) as $item ) {
+			if ( $item->isDir() && ! $item->isLink() ) {
+				$this->remove_dir( $item->getPathname() );
+			} else {
+				unlink( $item->getPathname() );
+			}
+		}
+		rmdir( $dir );
 	}
 }

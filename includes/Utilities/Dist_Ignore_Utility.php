@@ -15,14 +15,25 @@ use UnexpectedValueException;
  *
  * A `.distignore` file lists the files and directories that are left out of a
  * plugin's production zip, for example by `wp dist-archive`. Excluding them
- * from a scan lets a developer check only what will actually ship.
+ * from a scan lets a developer check close to only what will ship.
  *
- * Entries follow `.gitignore` semantics, which is what `wp dist-archive` uses:
- * a pattern containing a slash (other than a trailing one) is anchored to the
- * plugin root, a pattern without one matches at any depth, a trailing slash
- * matches directories only, `*` and `?` never match a slash, `**` matches any
- * number of directories, and a leading `!` re-includes a previously excluded
- * path. A file inside an excluded directory cannot be re-included.
+ * Entries use a `.gitignore`-like syntax, close to how `wp dist-archive` reads
+ * it: a pattern containing a slash (other than a trailing one) is anchored to
+ * the plugin root, a pattern without one matches at any depth, a trailing
+ * slash matches directories only, `*` and `?` never match a slash, `**`
+ * matches any number of directories, and a leading `!` re-includes a path.
+ * The last matching pattern wins, and a pattern that matches a directory also
+ * applies to everything inside it, so a `!` pattern can re-include a file
+ * inside an excluded directory, as `wp dist-archive` does.
+ *
+ * Known differences from `wp dist-archive`, all of which make the scan check
+ * more files rather than fewer:
+ *
+ * - Matching is case-sensitive.
+ * - A pattern containing a slash is matched from the plugin root only.
+ * - Only the `.distignore` file in the plugin root is read.
+ * - Bracket expressions such as `*.[oa]` and backslash escapes such as `\#`
+ *   are not supported and only match literally.
  *
  * Patterns are resolved against the plugin's files once, and every match is
  * returned as a literal entry anchored to the plugin root, so it is matched
@@ -100,15 +111,21 @@ class Dist_Ignore_Utility {
 			return $exclusions;
 		}
 
-		// Directories the scan always skips at any depth, such as `vendor`.
-		$always_skipped = array_filter(
-			Plugin_Request_Utility::get_directories_to_ignore(),
-			static function ( $directory ) {
-				return '' !== $directory && '/' !== $directory[0];
-			}
+		$walk = array(
+			'plugin_directory' => $plugin_directory,
+			'rules'            => $rules,
+			// Without a `!` rule nothing inside an excluded directory can be re-included.
+			'has_negations'    => in_array( true, array_column( $rules, 'negate' ), true ),
+			// Directories the scan always skips at any depth, such as `vendor`.
+			'always_skipped'   => array_filter(
+				Plugin_Request_Utility::get_directories_to_ignore(),
+				static function ( $directory ) {
+					return '' !== $directory && '/' !== $directory[0];
+				}
+			),
 		);
 
-		self::collect_exclusions( $plugin_directory, '', $rules, $always_skipped, $exclusions );
+		self::collect_exclusions( $walk, '', $exclusions );
 
 		// Directory iteration order depends on the filesystem; keep the result stable.
 		sort( $exclusions['directories'] );
@@ -261,7 +278,10 @@ class Dist_Ignore_Utility {
 	/**
 	 * Determines whether a path is excluded by the rules.
 	 *
-	 * As in `.gitignore`, the last matching rule wins.
+	 * The last matching rule wins. A rule matches a path when it matches the
+	 * path itself or any directory containing it, which is how `wp dist-archive`
+	 * evaluates every file, so a `!` rule can re-include a file inside an
+	 * excluded directory.
 	 *
 	 * @since 2.3.0
 	 *
@@ -271,15 +291,26 @@ class Dist_Ignore_Utility {
 	 * @return bool True if the path is excluded.
 	 */
 	private static function is_excluded( $relative_path, $is_directory, array $rules ) {
+		// The path itself, then each directory containing it.
+		$candidates = array( array( $relative_path, $is_directory ) );
+		$parent     = dirname( $relative_path );
+		while ( '.' !== $parent ) {
+			$candidates[] = array( $parent, true );
+			$parent       = dirname( $parent );
+		}
+
 		$excluded = false;
 
 		foreach ( $rules as $rule ) {
-			if ( $rule['directory_only'] && ! $is_directory ) {
-				continue;
-			}
+			foreach ( $candidates as $candidate ) {
+				if ( $rule['directory_only'] && ! $candidate[1] ) {
+					continue;
+				}
 
-			if ( preg_match( $rule['regex'], $relative_path ) ) {
-				$excluded = ! $rule['negate'];
+				if ( preg_match( $rule['regex'], $candidate[0] ) ) {
+					$excluded = ! $rule['negate'];
+					break;
+				}
 			}
 		}
 
@@ -287,39 +318,78 @@ class Dist_Ignore_Utility {
 	}
 
 	/**
-	 * Walks the plugin directory and collects every excluded path.
+	 * Walks a plugin directory and collects every excluded path in it.
 	 *
-	 * An excluded directory is collected as a whole and not descended into.
+	 * An excluded directory is collected as a whole and not descended into,
+	 * unless the rules contain a `!` rule. Then it is descended into, and it
+	 * is collected as a whole only if nothing inside it is re-included;
+	 * otherwise its excluded contents are collected one by one, so a
+	 * re-included file is still scanned.
+	 *
 	 * Directories the scan always skips, such as `vendor` and `node_modules`,
 	 * are not descended into either, since nothing inside them is scanned.
 	 *
 	 * @since 2.3.0
 	 *
-	 * @param string $plugin_directory Absolute, normalized plugin root, without a trailing slash.
-	 * @param string $relative_dir     Directory being walked, relative to the plugin root; empty for the root.
-	 * @param array  $rules            Rules from {@see self::parse_rules()}.
-	 * @param array  $always_skipped   Directory names the scan always skips at any depth.
-	 * @param array  $exclusions       Exclusions collected so far, passed by reference.
+	 * @param array  $walk         Walk settings: `plugin_directory`, `rules`, `has_negations` and `always_skipped`.
+	 * @param string $relative_dir Directory being walked, relative to the plugin root; empty for the root.
+	 * @param array  $exclusions   Exclusions collected so far, passed by reference.
+	 * @return bool True if every entry in the directory is excluded.
 	 */
-	private static function collect_exclusions( $plugin_directory, $relative_dir, array $rules, array $always_skipped, array &$exclusions ) {
+	private static function collect_exclusions( array $walk, $relative_dir, array &$exclusions ) {
 		try {
-			$iterator = new FilesystemIterator( $plugin_directory . ( '' === $relative_dir ? '' : '/' . $relative_dir ), FilesystemIterator::SKIP_DOTS );
+			$iterator = new FilesystemIterator( $walk['plugin_directory'] . ( '' === $relative_dir ? '' : '/' . $relative_dir ), FilesystemIterator::SKIP_DOTS );
 		} catch ( UnexpectedValueException $e ) {
-			return;
+			return false;
 		}
+
+		$all_excluded = true;
 
 		foreach ( $iterator as $item ) {
 			$relative_path = ( '' === $relative_dir ? '' : $relative_dir . '/' ) . $item->getFilename();
 			$is_directory  = $item->isDir();
+			$excluded      = self::is_excluded( $relative_path, $is_directory, $walk['rules'] );
 
-			if ( self::is_excluded( $relative_path, $is_directory, $rules ) ) {
-				$exclusions[ $is_directory ? 'directories' : 'files' ][] = '/' . $relative_path;
+			if ( ! $is_directory ) {
+				if ( $excluded ) {
+					$exclusions['files'][] = '/' . $relative_path;
+				} else {
+					$all_excluded = false;
+				}
 				continue;
 			}
 
-			if ( $is_directory && ! in_array( $item->getFilename(), $always_skipped, true ) ) {
-				self::collect_exclusions( $plugin_directory, $relative_path, $rules, $always_skipped, $exclusions );
+			$can_descend = ! in_array( $item->getFilename(), $walk['always_skipped'], true );
+
+			if ( $excluded && ( ! $walk['has_negations'] || ! $can_descend ) ) {
+				$exclusions['directories'][] = '/' . $relative_path;
+				continue;
+			}
+
+			if ( ! $excluded ) {
+				$all_excluded = false;
+
+				if ( $can_descend ) {
+					self::collect_exclusions( $walk, $relative_path, $exclusions );
+				}
+				continue;
+			}
+
+			// An excluded directory that a `!` rule may re-include something inside.
+			$inner = array(
+				'directories' => array(),
+				'files'       => array(),
+			);
+
+			if ( self::collect_exclusions( $walk, $relative_path, $inner ) ) {
+				$exclusions['directories'][] = '/' . $relative_path;
+			} else {
+				$all_excluded              = false;
+				$exclusions['directories'] = array_merge( $exclusions['directories'], $inner['directories'] );
+				$exclusions['files']       = array_merge( $exclusions['files'], $inner['files'] );
 			}
 		}
+
+		return $all_excluded;
 	}
 }

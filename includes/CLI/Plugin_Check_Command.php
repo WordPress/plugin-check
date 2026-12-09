@@ -134,8 +134,9 @@ final class Plugin_Check_Command {
 	 *
 	 * [--use-distignore]
 	 * : Exclude the files and directories listed in a .distignore file in the plugin root, i.e. those left
-	 * out of the production zip by `wp dist-archive`. Entries follow .gitignore syntax. Not supported for
-	 * single-file plugins. This is intended for local and CI scans only and is disabled by default.
+	 * out of the production zip by `wp dist-archive`. Entries are read close to how `wp dist-archive` reads
+	 * them; see docs/CLI.md for the differences. Not supported for single-file plugins. This is intended for
+	 * local and CI scans only and is disabled by default.
 	 *
 	 * [--severity=<severity>]
 	 * : Severity level.

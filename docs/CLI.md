@@ -75,12 +75,16 @@ WordPress.org scans must not use this option.
 
 [--use-distignore]
 : Exclude the files and directories listed in a `.distignore` file in the plugin root, i.e. those that
-`wp dist-archive` leaves out of the production zip. Entries follow `.gitignore` syntax, as `wp dist-archive`
-does: a pattern containing a slash (other than a trailing one) is anchored to the plugin root, a pattern
+`wp dist-archive` leaves out of the production zip. Entries are read close to how `wp dist-archive` reads
+them: a pattern containing a slash (other than a trailing one) is anchored to the plugin root, a pattern
 without one matches at any depth, a trailing slash matches directories only, `*` and `?` do not match a
-slash, `**` matches any number of directories, and a leading `!` re-includes a path. Single-file plugins
-are not supported. This option is disabled by default and is intended for local and CI scans.
-WordPress.org scans must not use this option.
+slash, `**` matches any number of directories, and a leading `!` re-includes a path, including a file
+inside an excluded directory. The last matching pattern wins. Known differences from `wp dist-archive`,
+all of which make the scan check more files rather than fewer: matching is case-sensitive, a pattern
+containing a slash is matched from the plugin root only, only the `.distignore` file in the plugin root
+is read, and bracket expressions such as `*.[oa]` and backslash escapes such as `\#` are not supported
+and only match literally. Single-file plugins are not supported. This option is disabled by default and
+is intended for local and CI scans. WordPress.org scans must not use this option.
 
 [--severity=<severity>]
 : Severity level.
