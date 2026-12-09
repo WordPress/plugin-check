@@ -213,6 +213,23 @@ class Dist_Ignore_Utility_Tests extends WP_UnitTestCase {
 		$this->assertSame( array( '/assets/c.map' ), $exclusions['files'] );
 	}
 
+	public function test_get_exclusions_unreadable_file() {
+		$plugin_dir = $this->make_plugin( array( '/bin/' ), array( 'bin/build.php', 'load.php' ) );
+
+		add_filter( 'wp_plugin_check_distignore_is_readable', '__return_false' );
+
+		$exclusions = Dist_Ignore_Utility::get_exclusions( $plugin_dir );
+
+		$this->assertSame(
+			array(
+				'directories' => array(),
+				'files'       => array(),
+			),
+			$exclusions
+		);
+		$this->assertStringContainsString( 'could not be read and was ignored', Dist_Ignore_Utility::get_warning() );
+	}
+
 	/**
 	 * Creates a temporary plugin directory with a .distignore file and empty files.
 	 *

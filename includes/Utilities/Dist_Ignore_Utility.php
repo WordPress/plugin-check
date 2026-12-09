@@ -172,7 +172,17 @@ class Dist_Ignore_Utility {
 			return null;
 		}
 
-		$lines = is_file( $ignore_file ) && is_readable( $ignore_file ) ? file( $ignore_file, FILE_IGNORE_NEW_LINES ) : false;
+		/**
+		 * Filters whether a `.distignore` file is readable.
+		 *
+		 * @since 2.3.0
+		 *
+		 * @param bool   $is_readable Whether the file is readable.
+		 * @param string $ignore_file Absolute path to the `.distignore` file.
+		 */
+		$is_readable = (bool) apply_filters( 'wp_plugin_check_distignore_is_readable', is_file( $ignore_file ) && is_readable( $ignore_file ), $ignore_file );
+
+		$lines = $is_readable ? file( $ignore_file, FILE_IGNORE_NEW_LINES ) : false;
 
 		if ( false === $lines ) {
 			self::$warning = sprintf(
