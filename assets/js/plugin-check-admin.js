@@ -1973,11 +1973,63 @@
 		renderCounts( actionable );
 		renderChecksList( actionable );
 		checkCombo.sync();
-		renderGroups(
-			filterIssues( actionable ),
-			resultsContainer,
-			actionable.length
-		);
+		const filtered = filterIssues( actionable );
+		renderGroups( filtered, resultsContainer, actionable.length );
+		announceFilterResult( filtered.length, actionable.length );
+	}
+
+	let filterAnnouncementTimer = null;
+
+	/**
+	 * Tells screen reader users what a filter change did.
+	 *
+	 * Waits until the viewer stops changing filters, so typing in the
+	 * search box announces once rather than on every keystroke.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {number} shown Issues shown.
+	 * @param {number} total Issues before filtering.
+	 */
+	function announceFilterResult( shown, total ) {
+		window.clearTimeout( filterAnnouncementTimer );
+		filterAnnouncementTimer = window.setTimeout( () => {
+			announce(
+				shown === total
+					? sprintf(
+							/* translators: %s: Number of issues. */
+							_n(
+								'Showing %s issue.',
+								'Showing all %s issues.',
+								total,
+								'plugin-check'
+							),
+							formatNumber( total )
+						)
+					: sprintf(
+							/* translators: 1: Number of issues shown, 2: Total number of issues. */
+							__(
+								'Showing %1$s of %2$s issues.',
+								'plugin-check'
+							),
+							formatNumber( shown ),
+							formatNumber( total )
+						)
+			);
+		}, 500 );
+	}
+
+	/**
+	 * Moves keyboard focus to an element after a re-render, if it exists.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {?Element} element Element to focus.
+	 */
+	function focusElement( element ) {
+		if ( element ) {
+			element.focus();
+		}
 	}
 
 	report.addEventListener( 'click', ( event ) => {
@@ -1993,15 +2045,28 @@
 					: button.dataset.filterType;
 			renderFilteredGroups();
 		} else if ( button.dataset.filterCheck ) {
-			reportState.check =
-				reportState.check === button.dataset.filterCheck
-					? null
-					: button.dataset.filterCheck;
+			const code = button.dataset.filterCheck;
+			reportState.check = reportState.check === code ? null : code;
 			renderFilteredGroups();
+			// The sidebar was rebuilt, so put focus back on the same check.
+			focusElement(
+				checksList.querySelector(
+					'[data-filter-check="' + window.CSS.escape( code ) + '"]'
+				)
+			);
 		} else if ( button.dataset.showMore ) {
-			reportState.showAll.add( button.dataset.showMore );
-			reportState.expanded.add( button.dataset.showMore );
+			const groupKey = button.dataset.showMore;
+			reportState.showAll.add( groupKey );
+			reportState.expanded.add( groupKey );
 			renderReport();
+			// The button is gone once every issue shows, so focus its group.
+			focusElement(
+				report.querySelector(
+					'.plugin-check__group[data-key="' +
+						window.CSS.escape( groupKey ) +
+						'"] > summary'
+				)
+			);
 		} else if ( button.dataset.groupBy ) {
 			reportState.groupBy = button.dataset.groupBy;
 			reportState.expanded.clear();
@@ -2019,6 +2084,8 @@
 			reportState.hideDev = false;
 			searchInput.value = '';
 			renderFilteredGroups();
+			// The "Clear filters" button is gone, so focus the search box.
+			focusElement( searchInput );
 		} else if ( button.dataset.copy ) {
 			copyCode( button.dataset.copy );
 		} else if ( button === toggleAllButton ) {
