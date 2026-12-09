@@ -416,49 +416,68 @@ class Dist_Ignore_Utility {
 
 		foreach ( $iterator as $item ) {
 			$relative_path = ( '' === $relative_dir ? '' : $relative_dir . '/' ) . $item->getFilename();
-			$is_directory  = $item->isDir();
-			$excluded      = self::is_excluded( $relative_path, $is_directory, $walk['rules'] );
 
-			if ( ! $is_directory ) {
+			if ( $item->isDir() ) {
+				$excluded = self::collect_directory_exclusions( $walk, $item, $relative_path, $exclusions );
+			} else {
+				$excluded = self::is_excluded( $relative_path, false, $walk['rules'] );
+
 				if ( $excluded ) {
 					$exclusions['files'][] = '/' . $relative_path;
-				} else {
-					$all_excluded = false;
 				}
-				continue;
-			}
-
-			$can_descend = ! $item->isLink() && ! in_array( $item->getFilename(), $walk['always_skipped'], true );
-
-			if ( $excluded && ( ! $walk['has_negations'] || ! $can_descend ) ) {
-				$exclusions['directories'][] = '/' . $relative_path;
-				continue;
 			}
 
 			if ( ! $excluded ) {
 				$all_excluded = false;
-
-				if ( $can_descend ) {
-					self::collect_exclusions( $walk, $relative_path, $exclusions );
-				}
-				continue;
-			}
-
-			// An excluded directory that a `!` rule may re-include something inside.
-			$inner = array(
-				'directories' => array(),
-				'files'       => array(),
-			);
-
-			if ( self::collect_exclusions( $walk, $relative_path, $inner ) ) {
-				$exclusions['directories'][] = '/' . $relative_path;
-			} else {
-				$all_excluded              = false;
-				$exclusions['directories'] = array_merge( $exclusions['directories'], $inner['directories'] );
-				$exclusions['files']       = array_merge( $exclusions['files'], $inner['files'] );
 			}
 		}
 
 		return $all_excluded;
+	}
+
+	/**
+	 * Collects the excluded paths for one directory found by the walk.
+	 *
+	 * See {@see self::collect_exclusions()} for when a directory is collected
+	 * as a whole and when it is descended into.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param array        $walk          Walk settings, see {@see self::collect_exclusions()}.
+	 * @param \SplFileInfo $item          The directory.
+	 * @param string       $relative_path Directory path, relative to the plugin root.
+	 * @param array        $exclusions    Exclusions collected so far, passed by reference.
+	 * @return bool True if the directory is excluded as a whole.
+	 */
+	private static function collect_directory_exclusions( array $walk, $item, $relative_path, array &$exclusions ) {
+		$excluded    = self::is_excluded( $relative_path, true, $walk['rules'] );
+		$can_descend = ! $item->isLink() && ! in_array( $item->getFilename(), $walk['always_skipped'], true );
+
+		if ( ! $excluded ) {
+			if ( $can_descend ) {
+				self::collect_exclusions( $walk, $relative_path, $exclusions );
+			}
+			return false;
+		}
+
+		if ( ! $walk['has_negations'] || ! $can_descend ) {
+			$exclusions['directories'][] = '/' . $relative_path;
+			return true;
+		}
+
+		// An excluded directory that a `!` rule may re-include something inside.
+		$inner = array(
+			'directories' => array(),
+			'files'       => array(),
+		);
+
+		if ( ! self::collect_exclusions( $walk, $relative_path, $inner ) ) {
+			$exclusions['directories'] = array_merge( $exclusions['directories'], $inner['directories'] );
+			$exclusions['files']       = array_merge( $exclusions['files'], $inner['files'] );
+			return false;
+		}
+
+		$exclusions['directories'][] = '/' . $relative_path;
+		return true;
 	}
 }
