@@ -1756,10 +1756,6 @@
 			const warnings = items.length - errors;
 			const groupKey = ( isFalsePositive ? 'fp:' : '' ) + key;
 			const showAll = reportState.showAll.has( groupKey );
-			const shown = showAll
-				? items
-				: items.slice( 0, GROUP_PREVIEW_SIZE );
-			const path = byCheck ? splitCode( key ) : splitPath( key );
 
 			items.sort(
 				( a, b ) =>
@@ -1767,6 +1763,11 @@
 					a.column - b.column ||
 					typeRank( a.type ) - typeRank( b.type )
 			);
+
+			const shown = showAll
+				? items
+				: items.slice( 0, GROUP_PREVIEW_SIZE );
+			const path = byCheck ? splitCode( key ) : splitPath( key );
 
 			html.push(
 				renderTemplate( 'plugin-check-results-group', {
