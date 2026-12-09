@@ -235,6 +235,32 @@ class Dist_Ignore_Utility_Tests extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'could not be read and was ignored', Dist_Ignore_Utility::get_warning() );
 	}
 
+	public function test_get_cached_exclusions_reuses_result_until_rules_change() {
+		$plugin_dir = $this->make_plugin( array( '*.map' ), array( 'a.map', 'load.php' ) );
+
+		$this->assertSame( array( '/a.map' ), Dist_Ignore_Utility::get_cached_exclusions( $plugin_dir )['files'] );
+
+		// A file added after the first call is not in the cached list, so it is scanned.
+		file_put_contents( $plugin_dir . '/b.map', '' );
+		$this->assertSame( array( '/a.map' ), Dist_Ignore_Utility::get_cached_exclusions( $plugin_dir )['files'] );
+		$this->assertSame( array( '/a.map', '/b.map' ), Dist_Ignore_Utility::get_exclusions( $plugin_dir )['files'] );
+
+		// Changing the rules resolves them again.
+		file_put_contents( $plugin_dir . '/.distignore', "*.map\n/load.php\n" );
+		$this->assertSame( array( '/a.map', '/b.map', '/load.php' ), Dist_Ignore_Utility::get_cached_exclusions( $plugin_dir )['files'] );
+	}
+
+	public function test_get_cached_exclusions_unreadable_file() {
+		$plugin_dir = $this->make_plugin( array( '*.map' ), array( 'a.map', 'load.php' ) );
+
+		Dist_Ignore_Utility::get_cached_exclusions( $plugin_dir );
+
+		add_filter( 'wp_plugin_check_distignore_is_readable', '__return_false' );
+
+		$this->assertSame( array(), Dist_Ignore_Utility::get_cached_exclusions( $plugin_dir )['files'] );
+		$this->assertStringContainsString( 'could not be read and was ignored', Dist_Ignore_Utility::get_warning() );
+	}
+
 	/**
 	 * Creates a temporary plugin directory with a .distignore file and empty files.
 	 *

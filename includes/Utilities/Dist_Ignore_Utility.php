@@ -132,6 +132,49 @@ class Dist_Ignore_Utility {
 	}
 
 	/**
+	 * Gets the `.distignore` exclusions, reusing a recent result for the same file.
+	 *
+	 * The Admin screen sends one request per check, and resolving the rules
+	 * walks the whole plugin directory, so the result is kept for a minute,
+	 * keyed by the plugin directory and the `.distignore` contents. Changing
+	 * the rules always resolves them again. A file added within that minute
+	 * is not in the cached list, so it is scanned: a stale result can only
+	 * make the scan check more files, never fewer.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param string $plugin_path Plugin directory or main plugin file path.
+	 * @return array{directories: array, files: array} Exclusions, anchored to the plugin root.
+	 */
+	public static function get_cached_exclusions( $plugin_path ) {
+		$plugin_directory = Ignore_File_Utility::resolve_plugin_directory( $plugin_path );
+		$ignore_file      = $plugin_directory . '/' . self::FILE_NAME;
+		$hash             = null !== $plugin_directory && file_exists( $ignore_file ) && self::is_readable( $ignore_file ) ? md5_file( $ignore_file ) : false;
+
+		// Missing or unreadable files are cheap and must still record their warning.
+		if ( false === $hash ) {
+			return self::get_exclusions( $plugin_path );
+		}
+
+		$cache_key = 'wp_plugin_check_distignore_' . md5( $plugin_directory . "\0" . $hash );
+		$cached    = get_transient( $cache_key );
+
+		if ( is_array( $cached ) ) {
+			self::$warning = '';
+
+			return $cached;
+		}
+
+		$exclusions = self::get_exclusions( $plugin_path );
+
+		if ( '' === self::$warning ) {
+			set_transient( $cache_key, $exclusions, MINUTE_IN_SECONDS );
+		}
+
+		return $exclusions;
+	}
+
+	/**
 	 * Adds .distignore exclusions to the current scan.
 	 *
 	 * This method must only be called by an explicit opt-in. It does not run
@@ -140,9 +183,11 @@ class Dist_Ignore_Utility {
 	 * @since 2.3.0
 	 *
 	 * @param string $plugin_path Plugin directory or main plugin file path.
+	 * @param bool   $use_cache   Optional. Whether to reuse a recent result, see
+	 *                            {@see self::get_cached_exclusions()}. Default false.
 	 */
-	public static function apply_exclusions( $plugin_path ) {
-		Ignore_File_Utility::add_exclusions( self::get_exclusions( $plugin_path ) );
+	public static function apply_exclusions( $plugin_path, $use_cache = false ) {
+		Ignore_File_Utility::add_exclusions( $use_cache ? self::get_cached_exclusions( $plugin_path ) : self::get_exclusions( $plugin_path ) );
 	}
 
 	/**
@@ -158,15 +203,7 @@ class Dist_Ignore_Utility {
 			return null;
 		}
 
-		/**
-		 * Filters whether a `.distignore` file is readable.
-		 *
-		 * @since 2.3.0
-		 *
-		 * @param bool   $is_readable Whether the file is readable.
-		 * @param string $ignore_file Absolute path to the `.distignore` file.
-		 */
-		$is_readable = (bool) apply_filters( 'wp_plugin_check_distignore_is_readable', is_file( $ignore_file ) && is_readable( $ignore_file ), $ignore_file );
+		$is_readable = self::is_readable( $ignore_file );
 
 		$lines = $is_readable ? file( $ignore_file, FILE_IGNORE_NEW_LINES ) : false;
 
@@ -181,6 +218,26 @@ class Dist_Ignore_Utility {
 		}
 
 		return $lines;
+	}
+
+	/**
+	 * Determines whether a `.distignore` file can be read.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param string $ignore_file Absolute path to the `.distignore` file.
+	 * @return bool True if the file is readable.
+	 */
+	private static function is_readable( $ignore_file ) {
+		/**
+		 * Filters whether a `.distignore` file is readable.
+		 *
+		 * @since 2.3.0
+		 *
+		 * @param bool   $is_readable Whether the file is readable.
+		 * @param string $ignore_file Absolute path to the `.distignore` file.
+		 */
+		return (bool) apply_filters( 'wp_plugin_check_distignore_is_readable', is_file( $ignore_file ) && is_readable( $ignore_file ), $ignore_file );
 	}
 
 	/**
