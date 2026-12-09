@@ -1831,7 +1831,12 @@
 						items.length > shown.length
 							? sprintf(
 									/* translators: %s: Number of hidden issues. */
-									__( 'Show %s more', 'plugin-check' ),
+									_n(
+										'Show %s more',
+										'Show %s more',
+										items.length - shown.length,
+										'plugin-check'
+									),
 									formatNumber( items.length - shown.length )
 								)
 							: '',
