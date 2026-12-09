@@ -229,6 +229,14 @@
 					error && error.message ? error.message : String( error );
 				announce( errorMsg );
 
+				// Do not leave an empty "Running plugin checks…" report below
+				// the error. Keep it when the checks finished and only the
+				// cleanup failed, since the results are still valid.
+				if ( ! checksCompleted ) {
+					report.classList.remove( 'is-running' );
+					report.hidden = true;
+				}
+
 				resetForm();
 			} );
 	} );
