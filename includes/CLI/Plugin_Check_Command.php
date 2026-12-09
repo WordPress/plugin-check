@@ -15,6 +15,7 @@ use WordPress\Plugin_Check\Checker\CLI_Runner;
 use WordPress\Plugin_Check\Checker\Default_Check_Repository;
 use WordPress\Plugin_Check\Plugin_Context;
 use WordPress\Plugin_Check\Utilities\Dist_Ignore_Utility;
+use WordPress\Plugin_Check\Utilities\Ignore_File_Utility;
 use WordPress\Plugin_Check\Utilities\PCP_Ignore_Utility;
 use WordPress\Plugin_Check\Utilities\Plugin_Request_Utility;
 use WordPress\Plugin_Check\Utilities\Results_Exporter;
@@ -283,20 +284,14 @@ final class Plugin_Check_Command {
 			$runner->set_check_slugs( $checks );
 			$runner->set_plugin( $plugin );
 			if ( $options['use-pcpignore'] ) {
-				$plugin_path = $runner->get_plugin_basename();
-				$plugin_path = is_dir( $plugin_path ) ? $plugin_path : WP_PLUGIN_DIR . '/' . $plugin_path;
-
-				PCP_Ignore_Utility::apply_exclusions( $plugin_path );
+				PCP_Ignore_Utility::apply_exclusions( Ignore_File_Utility::get_plugin_path( $runner->get_plugin_basename() ) );
 
 				if ( '' !== PCP_Ignore_Utility::get_warning() ) {
 					WP_CLI::warning( PCP_Ignore_Utility::get_warning() );
 				}
 			}
 			if ( $options['use-distignore'] ) {
-				$plugin_path = $runner->get_plugin_basename();
-				$plugin_path = is_dir( $plugin_path ) ? $plugin_path : WP_PLUGIN_DIR . '/' . $plugin_path;
-
-				Dist_Ignore_Utility::apply_exclusions( $plugin_path );
+				Dist_Ignore_Utility::apply_exclusions( Ignore_File_Utility::get_plugin_path( $runner->get_plugin_basename() ) );
 
 				if ( '' !== Dist_Ignore_Utility::get_warning() ) {
 					WP_CLI::warning( Dist_Ignore_Utility::get_warning() );

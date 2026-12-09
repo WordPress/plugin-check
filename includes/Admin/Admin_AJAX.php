@@ -13,6 +13,7 @@ use WordPress\Plugin_Check\Checker\AJAX_Runner;
 use WordPress\Plugin_Check\Checker\Runtime_Check;
 use WordPress\Plugin_Check\Checker\Runtime_Environment_Setup;
 use WordPress\Plugin_Check\Utilities\Dist_Ignore_Utility;
+use WordPress\Plugin_Check\Utilities\Ignore_File_Utility;
 use WordPress\Plugin_Check\Utilities\PCP_Ignore_Utility;
 use WordPress\Plugin_Check\Utilities\Plugin_Request_Utility;
 use WordPress\Plugin_Check\Utilities\Results_Exporter;
@@ -300,16 +301,14 @@ final class Admin_AJAX {
 			$runner->set_check_slugs( $checks );
 			$runner->set_plugin( $plugin );
 			if ( $use_pcpignore ) {
-				$plugin_path = $runner->get_plugin_basename();
-				$plugin_path = is_dir( $plugin_path ) ? $plugin_path : WP_PLUGIN_DIR . '/' . $plugin_path;
+				$plugin_path = Ignore_File_Utility::get_plugin_path( $runner->get_plugin_basename() );
 
 				PCP_Ignore_Utility::apply_exclusions( $plugin_path );
 
 				$pcpignore_warning = PCP_Ignore_Utility::get_warning();
 			}
 			if ( $use_distignore ) {
-				$plugin_path = $runner->get_plugin_basename();
-				$plugin_path = is_dir( $plugin_path ) ? $plugin_path : WP_PLUGIN_DIR . '/' . $plugin_path;
+				$plugin_path = Ignore_File_Utility::get_plugin_path( $runner->get_plugin_basename() );
 
 				Dist_Ignore_Utility::apply_exclusions( $plugin_path );
 

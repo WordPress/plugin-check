@@ -57,7 +57,7 @@ class Dist_Ignore_Utility {
 	 * @return bool True if the plugin has a `.distignore` file, false otherwise or for single-file plugins.
 	 */
 	public static function has_ignore_file( $plugin_path ) {
-		$plugin_directory = self::resolve_plugin_directory( $plugin_path );
+		$plugin_directory = Ignore_File_Utility::resolve_plugin_directory( $plugin_path );
 
 		return null !== $plugin_directory && is_file( $plugin_directory . '/' . self::FILE_NAME );
 	}
@@ -82,7 +82,7 @@ class Dist_Ignore_Utility {
 			'files'       => array(),
 		);
 
-		$plugin_directory = self::resolve_plugin_directory( $plugin_path );
+		$plugin_directory = Ignore_File_Utility::resolve_plugin_directory( $plugin_path );
 
 		if ( null === $plugin_directory ) {
 			return $exclusions;
@@ -139,42 +139,7 @@ class Dist_Ignore_Utility {
 	 * @param string $plugin_path Plugin directory or main plugin file path.
 	 */
 	public static function apply_exclusions( $plugin_path ) {
-		$exclusions = self::get_exclusions( $plugin_path );
-
-		add_filter(
-			'wp_plugin_check_ignore_directories',
-			static function ( $directories ) use ( $exclusions ) {
-				return array_unique( array_merge( $directories, $exclusions['directories'] ) );
-			}
-		);
-
-		add_filter(
-			'wp_plugin_check_ignore_files',
-			static function ( $files ) use ( $exclusions ) {
-				return array_unique( array_merge( $files, $exclusions['files'] ) );
-			}
-		);
-	}
-
-	/**
-	 * Resolves the plugin directory that may hold a `.distignore` file.
-	 *
-	 * @since 2.3.0
-	 *
-	 * @param string $plugin_path Plugin directory or main plugin file path.
-	 * @return string|null The normalized, untrailingslashed plugin directory, or null
-	 *                     if the plugin is a single-file plugin, which is not supported.
-	 */
-	private static function resolve_plugin_directory( $plugin_path ) {
-		$plugin_directory = is_dir( $plugin_path ) ? $plugin_path : dirname( $plugin_path );
-		$plugin_directory = untrailingslashit( wp_normalize_path( $plugin_directory ) );
-
-		// Single-file plugins share the plugins directory and have no root of their own.
-		if ( untrailingslashit( wp_normalize_path( WP_PLUGIN_DIR ) ) === $plugin_directory ) {
-			return null;
-		}
-
-		return $plugin_directory;
+		Ignore_File_Utility::add_exclusions( self::get_exclusions( $plugin_path ) );
 	}
 
 	/**
