@@ -1791,11 +1791,12 @@
 			const groupKey = ( isFalsePositive ? 'fp:' : '' ) + key;
 			const showAll = reportState.showAll.has( groupKey );
 
+			// Errors first, then by position, so the preview is stable.
 			items.sort(
 				( a, b ) =>
+					typeRank( a.type ) - typeRank( b.type ) ||
 					a.line - b.line ||
-					a.column - b.column ||
-					typeRank( a.type ) - typeRank( b.type )
+					a.column - b.column
 			);
 
 			const shown = showAll
