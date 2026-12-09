@@ -1762,15 +1762,20 @@
 			groups.get( key ).push( issue );
 		} );
 
-		const sorted = Array.from( groups.entries() ).sort(
-			( a, b ) =>
-				countType( b[ 1 ], 'ERROR' ) - countType( a[ 1 ], 'ERROR' ) ||
-				b[ 1 ].length - a[ 1 ].length
-		);
+		// Count errors once per group rather than in the sort comparator.
+		const sorted = Array.from( groups.entries() )
+			.map( ( [ key, items ] ) => ( {
+				key,
+				items,
+				errors: countType( items, 'ERROR' ),
+			} ) )
+			.sort(
+				( a, b ) =>
+					b.errors - a.errors || b.items.length - a.items.length
+			);
 		const html = [];
 
-		sorted.forEach( ( [ key, items ] ) => {
-			const errors = countType( items, 'ERROR' );
+		sorted.forEach( ( { key, items, errors } ) => {
 			const warnings = items.length - errors;
 			const groupKey = ( isFalsePositive ? 'fp:' : '' ) + key;
 			const showAll = reportState.showAll.has( groupKey );
@@ -2132,9 +2137,14 @@
 		true
 	);
 
+	// Wait for a pause in typing so large reports do not re-render per key.
+	let searchTimer = null;
 	searchInput.addEventListener( 'input', () => {
-		reportState.search = searchInput.value.trim();
-		renderFilteredGroups();
+		window.clearTimeout( searchTimer );
+		searchTimer = window.setTimeout( () => {
+			reportState.search = searchInput.value.trim();
+			renderFilteredGroups();
+		}, 150 );
 	} );
 
 	hideDevInput.addEventListener( 'change', () => {
