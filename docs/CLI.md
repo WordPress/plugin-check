@@ -86,6 +86,10 @@ is read, and bracket expressions such as `*.[oa]` and backslash escapes such as 
 and only match literally. Single-file plugins are not supported. This option is disabled by default and
 is intended for local and CI scans. WordPress.org scans must not use this option.
 
+In the Admin screen, the single "Use custom exclusions" option applies both of these files: the
+`.pcpignore` and the `.distignore` exclusions, whichever the plugin has. When it has both, a file
+excluded by either is skipped.
+
 [--severity=<severity>]
 : Severity level.
 

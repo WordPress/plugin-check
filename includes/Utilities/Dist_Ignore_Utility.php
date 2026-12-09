@@ -60,20 +60,6 @@ class Dist_Ignore_Utility {
 	private static $warning = '';
 
 	/**
-	 * Determines whether a plugin has a `.distignore` file in its root.
-	 *
-	 * @since 2.3.0
-	 *
-	 * @param string $plugin_path Plugin directory or main plugin file path.
-	 * @return bool True if the plugin has a `.distignore` file, false otherwise or for single-file plugins.
-	 */
-	public static function has_ignore_file( $plugin_path ) {
-		$plugin_directory = Ignore_File_Utility::resolve_plugin_directory( $plugin_path );
-
-		return null !== $plugin_directory && is_file( $plugin_directory . '/' . self::FILE_NAME );
-	}
-
-	/**
 	 * Gets the file and directory exclusions from a `.distignore` file.
 	 *
 	 * If the file exists but cannot be read, a warning is recorded and can be

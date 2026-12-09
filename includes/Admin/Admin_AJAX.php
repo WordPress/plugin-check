@@ -289,7 +289,6 @@ final class Admin_AJAX {
 		$include_experimental = 1 === filter_input( INPUT_POST, 'include-experimental', FILTER_VALIDATE_INT );
 		$use_ai               = 1 === filter_input( INPUT_POST, 'use-ai', FILTER_VALIDATE_INT );
 		$use_pcpignore        = 1 === filter_input( INPUT_POST, 'use-pcpignore', FILTER_VALIDATE_INT );
-		$use_distignore       = 1 === filter_input( INPUT_POST, 'use-distignore', FILTER_VALIDATE_INT );
 		$types                = filter_input( INPUT_POST, 'types', FILTER_DEFAULT, FILTER_FORCE_ARRAY );
 		$types                = is_null( $types ) ? array( 'error', 'warning' ) : $types;
 
@@ -301,17 +300,13 @@ final class Admin_AJAX {
 			$runner->set_check_slugs( $checks );
 			$runner->set_plugin( $plugin );
 			if ( $use_pcpignore ) {
+				// One "Use custom exclusions" option applies every exclusion file the plugin has.
 				$plugin_path = Ignore_File_Utility::get_plugin_path( $runner->get_plugin_basename() );
 
 				PCP_Ignore_Utility::apply_exclusions( $plugin_path );
-
 				$pcpignore_warning = PCP_Ignore_Utility::get_warning();
-			}
-			if ( $use_distignore ) {
-				$plugin_path = Ignore_File_Utility::get_plugin_path( $runner->get_plugin_basename() );
 
 				Dist_Ignore_Utility::apply_exclusions( $plugin_path );
-
 				$distignore_warning = Dist_Ignore_Utility::get_warning();
 			}
 			$runner->set_use_ai( $use_ai );

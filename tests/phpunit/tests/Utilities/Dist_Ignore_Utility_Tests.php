@@ -28,16 +28,6 @@ class Dist_Ignore_Utility_Tests extends WP_UnitTestCase {
 		parent::tear_down();
 	}
 
-	public function test_has_ignore_file() {
-		$this->assertTrue( Dist_Ignore_Utility::has_ignore_file( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-distignore' ) );
-		$this->assertTrue( Dist_Ignore_Utility::has_ignore_file( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-distignore/load.php' ) );
-		$this->assertFalse( Dist_Ignore_Utility::has_ignore_file( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-pcpignore' ) );
-	}
-
-	public function test_has_ignore_file_for_single_file_plugin() {
-		$this->assertFalse( Dist_Ignore_Utility::has_ignore_file( WP_PLUGIN_DIR . '/foo-single.php' ) );
-	}
-
 	public function test_get_exclusions() {
 		$exclusions = Dist_Ignore_Utility::get_exclusions( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-distignore' );
 
