@@ -281,6 +281,21 @@ class Plugin_Request_Utility_Tests extends WP_UnitTestCase {
 		$this->assertEquals( $custom_ignore_directories, $result );
 	}
 
+	public function test_ignore_directories_trailing_slashes_are_removed() {
+		$callback = static function () {
+			return array( 'build/', '/dist/', 'src//', 'plain', '/' );
+		};
+		add_filter( 'wp_plugin_check_ignore_directories', $callback );
+
+		$result = Plugin_Request_Utility::get_directories_to_ignore();
+
+		remove_filter( 'wp_plugin_check_ignore_directories', $callback );
+
+		$this->assertSame( array( 'build', '/dist', 'src', 'plain', '' ), $result );
+		$this->assertTrue( Ignore_Matcher::is_file_in_ignored_directory( '/var/www/plugin/build/app.js', '/var/www/plugin', $result ) );
+		$this->assertTrue( Ignore_Matcher::is_file_in_ignored_directory( '/var/www/plugin/dist/app.js', '/var/www/plugin', $result ) );
+	}
+
 	public function test_filter_ignore_files() {
 		// Define custom files to ignore for testing.
 		$custom_ignore_files = array(
