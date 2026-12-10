@@ -800,6 +800,8 @@
 	) {
 		let isSuccessMessage = true;
 		let aiStats = null;
+		// Every check request reads the exclusion files again, so keep each warning once.
+		const exclusionWarnings = new Set();
 		for ( let i = 0; i < checks.length; i++ ) {
 			try {
 				const results = await runCheck(
@@ -825,6 +827,14 @@
 				}
 				mergeAggregatedResults( results );
 				renderResults( results );
+
+				[ 'pcpignore_warning', 'distignore_warning' ].forEach(
+					( key ) => {
+						if ( results[ key ] ) {
+							exclusionWarnings.add( results[ key ] );
+						}
+					}
+				);
 
 				// Collect AI stats across checks.
 				if ( results.ai_stats ) {
@@ -866,12 +876,13 @@
 			isSuccessMessage,
 			aiStats
 		);
+		renderExclusionWarnings( exclusionWarnings );
 
 		// Announce the check results summary so screen-reader users know
 		// whether errors or warnings were found, rather than only the
 		// internal runtime cleanup status.
 		if ( resultsMessage ) {
-			announce( resultsMessage );
+			announce( [ resultsMessage, ...exclusionWarnings ].join( ' ' ) );
 		}
 	}
 
@@ -1058,6 +1069,25 @@
 		renderExportButtons();
 
 		return messageText;
+	}
+
+	/**
+	 * Renders the warnings for exclusion files that could not be read.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {Set<string>} warnings Warning messages.
+	 */
+	function renderExclusionWarnings( warnings ) {
+		warnings.forEach( ( warning ) => {
+			const notice = document.createElement( 'div' );
+			const paragraph = document.createElement( 'p' );
+
+			notice.className = 'notice notice-warning';
+			paragraph.textContent = warning;
+			notice.appendChild( paragraph );
+			resultsContainer.prepend( notice );
+		} );
 	}
 
 	/**
