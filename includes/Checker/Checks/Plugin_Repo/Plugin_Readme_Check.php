@@ -213,11 +213,11 @@ class Plugin_Readme_Check extends Abstract_File_Check {
 
 		$fields = array(
 			'tested'       => array(
-				'label'      => __( 'Tested up to', 'plugin-check' ),
+				'label'      => 'Tested up to',
 				'ignore_key' => 'tested_header_ignored',
 			),
 			'contributors' => array(
-				'label'      => __( 'Contributors', 'plugin-check' ),
+				'label'      => 'Contributors',
 				'ignore_key' => 'contributor_ignored',
 			),
 		);
