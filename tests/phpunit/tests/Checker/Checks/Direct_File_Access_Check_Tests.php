@@ -201,6 +201,43 @@ class Direct_File_Access_Check_Tests extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test that a guard whose block does not exit is flagged.
+	 */
+	public function test_run_flags_guard_block_without_exit() {
+		$check_context = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-direct-file-access-with-errors/load.php' );
+		$check_result  = new Check_Result( $check_context );
+
+		$check = new Direct_File_Access_Check();
+		$check->run( $check_result );
+
+		$errors = $check_result->get_errors();
+
+		$this->assertArrayHasKey( 'file-with-empty-abspath-guard-block.php', $errors );
+		$this->assertArrayHasKey( 'file-with-empty-braces-abspath-guard.php', $errors );
+		$this->assertArrayHasKey( 'file-with-empty-wpinc-guard-block.php', $errors );
+		$this->assertArrayHasKey( 'file-with-namespace-and-empty-guard-block.php', $errors );
+		$this->assertArrayHasKey( 'file-with-exit-text-in-abspath-guard.php', $errors );
+		$this->assertArrayHasKey( 'file-with-exit-variable-in-wpinc-guard.php', $errors );
+	}
+
+	/**
+	 * Test that a namespaced file with a braced guard containing a nested block is not flagged.
+	 */
+	public function test_run_allows_namespaced_guard_block_with_nested_block() {
+		$check_context = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-direct-file-access-without-errors/load.php' );
+		$check_result  = new Check_Result( $check_context );
+
+		$check = new Direct_File_Access_Check();
+		$check->run( $check_result );
+
+		$errors = $check_result->get_errors();
+
+		$this->assertArrayNotHasKey( 'file-with-namespace-and-guard-block.php', $errors );
+		$this->assertArrayNotHasKey( 'file-with-uppercase-defined-abspath-guard.php', $errors );
+		$this->assertArrayNotHasKey( 'file-with-uppercase-defined-wpinc-guard.php', $errors );
+	}
+
+	/**
 	 * Test that asset files (return-only) are allowed.
 	 */
 	public function test_run_allows_asset_files() {

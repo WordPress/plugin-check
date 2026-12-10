@@ -161,6 +161,16 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 
 		foreach ( $ast as $node ) {
 			$class = get_class( $node );
+
+			// Everything after a `namespace Foo;` declaration is nested inside one Namespace_ node.
+			if ( 'PhpParser\Node\Stmt\Namespace_' === $class ) {
+				// @phpstan-ignore-next-line Access to property $stmts on PhpParser\Node\Stmt\Namespace_.
+				if ( $this->has_direct_access_protection_ast( $node->stmts ) ) {
+					return true;
+				}
+				continue;
+			}
+
 			if ( 'PhpParser\Node\Stmt\Expression' === $class ) {
 				if ( $this->is_protection_expression( $node->expr, $protected_vars ) ) {
 					return true;
@@ -253,7 +263,7 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 		$class = get_class( $expr );
 		if ( 'PhpParser\Node\Expr\FuncCall' === $class ) {
 			// @phpstan-ignore-next-line Access to property $name on PhpParser\Node\Expr\FuncCall.
-			if ( ! empty( $expr->name ) && $expr->name instanceof Node\Name && 'defined' === $expr->name->toString() ) {
+			if ( ! empty( $expr->name ) && $expr->name instanceof Node\Name && 'defined' === strtolower( $expr->name->toString() ) ) {
 				// @phpstan-ignore-next-line Access to property $args on PhpParser\Node\Expr\FuncCall.
 				if ( ! empty( $expr->args[0]->value ) && 'PhpParser\Node\Scalar\String_' === get_class( $expr->args[0]->value ) ) {
 					// @phpstan-ignore-next-line Access to property $value on PhpParser\Node\Scalar\String_.
@@ -332,12 +342,12 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 		}
 
 		// Pattern 3: if ( ! defined( 'ABSPATH' ) ) exit; or if ( ! defined( constant_name: 'ABSPATH' ) ) exit;.
-		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]ABSPATH['\"]\s*\)\s*\)\s*(?:\{|exit|die)/i", $without_comments ) ) {
+		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]ABSPATH['\"]\s*\)\s*\)\s*(?:exit|die|\{[^}]*(?<![\w$])(?:exit|die)\s*(?:;|\(|\?>))/i", $without_comments ) ) {
 			return true;
 		}
 
 		// Pattern 4: if ( ! defined( 'WPINC' ) ) exit; or if ( ! defined( constant_name: 'WPINC' ) ) exit;.
-		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]WPINC['\"]\s*\)\s*\)\s*(?:\{|exit|die)/i", $without_comments ) ) {
+		if ( preg_match( "/if\s*\(\s*!\s*defined\s*\(\s*(?:constant_name\s*:\s*)?['\"]WPINC['\"]\s*\)\s*\)\s*(?:exit|die|\{[^}]*(?<![\w$])(?:exit|die)\s*(?:;|\(|\?>))/i", $without_comments ) ) {
 			return true;
 		}
 
