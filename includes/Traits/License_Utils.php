@@ -98,7 +98,10 @@ trait License_Utils {
 			return true;
 		}
 
-		$match = preg_match( '/GPL|EUPL|GNU|MIT|FreeBSD|New BSD|0BSD|BSD[\s\-]*[23][\s\-]*Clause|OpenLDAP|Expat|Apache2|MPL20|ISC|CC0|Unlicense|WTFPL|BlueOak/im', $license );
+		// Only plain BSD-2/3-Clause, optionally with "Clear" and/or "License". Other suffixed
+		// variants (e.g. No-Nuclear, incl. space-separated forms) add restrictions that make
+		// them GPL-incompatible, so they are rejected.
+		$match = preg_match( '/GPL|EUPL|GNU|MIT|FreeBSD|New BSD|0BSD|BSD[\s\-]*[23][\s\-]*Clause(?:[\s\-]*Clear)?(?:[\s\-]*License)?(?![a-z0-9-])(?![\s\-]*No[\s\-]*(?:Nuclear|Military))|OpenLDAP|Expat|Apache2|MPL20|ISC|CC0|Unlicense|WTFPL|BlueOak/im', $license );
 
 		return ( false === $match || 0 === $match ) ? false : true;
 	}
