@@ -96,9 +96,42 @@
 			credentials: 'same-origin',
 			body: requestBody,
 		} )
-			.then( ( response ) => response.json() )
+			.then( parseJSONResponse )
 			.then( handleDataErrors )
 			.then( ( responseData ) => responseData.data );
+	}
+
+	/**
+	 * Parses an AJAX response as JSON.
+	 *
+	 * When the server does not answer with JSON (for example the HTML page
+	 * WordPress shows after a PHP fatal error, or a login or proxy page),
+	 * throws an error that says so and gives the HTTP status, instead of
+	 * the browser's "Unexpected token '<'" JSON syntax error.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param {Response} response Fetch response.
+	 * @return {Promise<Object>} Resolves with the parsed JSON.
+	 */
+	function parseJSONResponse( response ) {
+		return response.text().then( ( text ) => {
+			try {
+				return JSON.parse( text );
+			} catch {
+				const { __, sprintf } = wp.i18n;
+				throw new Error(
+					sprintf(
+						/* translators: %d: HTTP status code. */
+						__(
+							'The server sent an unexpected response (HTTP status %d) instead of check data. This is often caused by a PHP fatal error on the site, for example in another active plugin. Please check the PHP error log for details.',
+							'plugin-check'
+						),
+						response.status
+					)
+				);
+			}
+		} );
 	}
 
 	// Run on page load to test if dropdown is auto populated.
