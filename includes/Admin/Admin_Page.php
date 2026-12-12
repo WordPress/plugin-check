@@ -372,83 +372,29 @@ final class Admin_Page {
 	}
 
 	/**
-	 * Render the results table templates in the footer.
+	 * Renders the results templates in the footer.
 	 *
 	 * @since 1.0.0
 	 */
 	public function admin_footer() {
-		ob_start();
-		require WP_PLUGIN_CHECK_PLUGIN_DIR_PATH . 'templates/results-table.php';
-		$results_table_template = ob_get_clean();
-		wp_print_inline_script_tag(
-			$results_table_template,
-			array(
-				'id'   => 'tmpl-plugin-check-results-table',
-				'type' => 'text/template',
-			)
+		$templates = array(
+			'plugin-check-results-group'           => 'templates/results-group.php',
+			'plugin-check-results-row'             => 'templates/results-row.php',
+			'plugin-check-results-false-positives' => 'templates/results-false-positives.php',
 		);
 
-		ob_start();
-		require WP_PLUGIN_CHECK_PLUGIN_DIR_PATH . 'templates/results-row.php';
-		$results_row_template = ob_get_clean();
-		wp_print_inline_script_tag(
-			$results_row_template,
-			array(
-				'id'   => 'tmpl-plugin-check-results-row',
-				'type' => 'text/template',
-			)
-		);
-
-		ob_start();
-		require WP_PLUGIN_CHECK_PLUGIN_DIR_PATH . 'templates/results-false-positives.php';
-		$results_false_positives_template = ob_get_clean();
-		wp_print_inline_script_tag(
-			$results_false_positives_template,
-			array(
-				'id'   => 'tmpl-plugin-check-results-false-positives',
-				'type' => 'text/template',
-			)
-		);
-
-		ob_start();
-		require WP_PLUGIN_CHECK_PLUGIN_DIR_PATH . 'templates/results-complete.php';
-		$results_row_template = ob_get_clean();
-		wp_print_inline_script_tag(
-			$results_row_template,
-			array(
-				'id'   => 'tmpl-plugin-check-results-complete',
-				'type' => 'text/template',
-			)
-		);
-		?>
-		<style>
-			#plugin-check__results .notice,
-			#plugin-check__results .notice + h4 {
-				margin-top: 20px;
-			}
-			#plugin-check__results h4:first-child {
-				margin-top: 80.5px;
-			}
-			@media ( max-width: 782px ) {
-				#plugin-check__results h4:first-child {
-					margin-top: 88.5px;
-				}
-			}
-			.plugin-check__export-controls {
-				margin-top: 24px;
-				display: flex;
-				gap: 8px;
-				flex-wrap: wrap;
-			}
-			.plugin-check__export-controls.is-hidden {
-				display: none;
-			}
-			/** Plugin Check Client Errors **/
-			#plugin-check__client-error.is-hidden {
-				display: none;
-			}
-		</style>
-		<?php
+		foreach ( $templates as $template_id => $template_file ) {
+			ob_start();
+			require WP_PLUGIN_CHECK_PLUGIN_DIR_PATH . $template_file;
+			$template = ob_get_clean();
+			wp_print_inline_script_tag(
+				$template,
+				array(
+					'id'   => 'tmpl-' . $template_id,
+					'type' => 'text/template',
+				)
+			);
+		}
 	}
 
 	/**
