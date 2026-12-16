@@ -66,6 +66,13 @@ class License_Utils_Tests extends WP_UnitTestCase {
 			array( 'BSD-3-Clause No-Nuclear-License', false ),
 			array( 'BSD-3-Clause-Clear-License', true ),
 			array( 'BSD-3-Clause OR BSD-4-Clause', true ),
+			array( 'BSD-2-Clause-Views', true ),
+			array( 'BSD-2-Clause-Patent', true ),
+			array( 'BSD 3 Clause License No Nuclear', false ),
+			array( 'BSD-3-Clause License No-Nuclear', false ),
+			array( 'BSD 3 Clause Clear No Nuclear', false ),
+			array( 'BSD-3-Clause_No_Nuclear', false ),
+			array( 'BSD-3-Clause (No Nuclear)', false ),
 		);
 	}
 
