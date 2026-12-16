@@ -241,12 +241,21 @@ class React_Usage_Check extends Abstract_File_Check {
 	 * A template literal counts as well as a quoted string, because some
 	 * minifiers rewrite every string in a bundle as one.
 	 *
+	 * React 19's renderer still declares the React 18 element symbol, to
+	 * recognize elements created by an older React and fail clearly. A file
+	 * that also declares the React 19 symbol is a React 19 build, not an
+	 * inlined pre-19 copy.
+	 *
 	 * @since 2.2.0
 	 *
 	 * @param string $contents Contents of the JavaScript file.
 	 * @return array|false Array with `line` and `column` keys, or false if no match was found.
 	 */
 	private function find_inlined_pre_19_react( $contents ) {
+		if ( false !== $this->find_first_match( '/([\'"`])react\.transitional\.element\1/', $contents ) ) {
+			return false;
+		}
+
 		return $this->find_first_match( '/([\'"`])react\.element\1/', $contents );
 	}
 
