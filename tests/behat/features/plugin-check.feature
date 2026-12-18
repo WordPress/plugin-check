@@ -363,6 +363,68 @@ Feature: Test that the WP-CLI command works.
       FILE: docs/example.php
       """
 
+  Scenario: Apply .distignore exclusions only when requested
+    Given a WP install with the Plugin Check plugin
+    And an empty wp-content/plugins/foo-plugin directory
+    And an empty wp-content/plugins/foo-plugin/bin directory
+    And an empty wp-content/plugins/foo-plugin/includes/tests directory
+    And a wp-content/plugins/foo-plugin/foo-plugin.php file:
+      """
+      <?php
+      /**
+       * Plugin Name: Foo Plugin
+       * Text Domain: foo-plugin
+       */
+      """
+    And a wp-content/plugins/foo-plugin/bin/build.php file:
+      """
+      <?php
+      $value = 1;
+      echo $value;
+      """
+    And a wp-content/plugins/foo-plugin/includes/tests/test-foo.php file:
+      """
+      <?php
+      $value = 1;
+      echo $value;
+      """
+    And a wp-content/plugins/foo-plugin/includes/shipped.php file:
+      """
+      <?php
+      $value = 1;
+      echo $value;
+      """
+    And a wp-content/plugins/foo-plugin/.distignore file:
+      """
+      # Left out of the production zip.
+      /bin/
+      tests
+      """
+
+    When I run the WP-CLI command `plugin check foo-plugin`
+    Then STDOUT should contain:
+      """
+      FILE: bin/build.php
+      """
+    And STDOUT should contain:
+      """
+      FILE: includes/tests/test-foo.php
+      """
+
+    When I run the WP-CLI command `plugin check foo-plugin --use-distignore`
+    Then STDOUT should not contain:
+      """
+      FILE: bin/build.php
+      """
+    And STDOUT should not contain:
+      """
+      FILE: includes/tests/test-foo.php
+      """
+    And STDOUT should contain:
+      """
+      FILE: includes/shipped.php
+      """
+
   Scenario: .pcpignore exclusions are anchored to the plugin root
     Given a WP install with the Plugin Check plugin
     And an empty wp-content/plugins/foo-plugin directory

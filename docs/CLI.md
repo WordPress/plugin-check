@@ -73,6 +73,23 @@ excludes a directory; all other entries exclude files. Entries may include `*` a
 `.pcpignore` file. This option is disabled by default and is intended for local and CI scans.
 WordPress.org scans must not use this option.
 
+[--use-distignore]
+: Exclude the files and directories listed in a `.distignore` file in the plugin root, i.e. those that
+`wp dist-archive` leaves out of the production zip. Entries are read close to how `wp dist-archive` reads
+them: a pattern containing a slash (other than a trailing one) is anchored to the plugin root, a pattern
+without one matches at any depth, a trailing slash matches directories only, `*` and `?` do not match a
+slash, `**` matches any number of directories, and a leading `!` re-includes a path, including a file
+inside an excluded directory. The last matching pattern wins. Known differences from `wp dist-archive`,
+all of which make the scan check more files rather than fewer: matching is case-sensitive, a pattern
+containing a slash is matched from the plugin root only, only the `.distignore` file in the plugin root
+is read, and bracket expressions such as `*.[oa]` and backslash escapes such as `\#` are not supported
+and only match literally. Single-file plugins are not supported. This option is disabled by default and
+is intended for local and CI scans. WordPress.org scans must not use this option.
+
+In the Admin screen, the single "Use custom exclusions" option applies both of these files: the
+`.pcpignore` and the `.distignore` exclusions, whichever the plugin has. When it has both, a file
+excluded by either is skipped.
+
 [--severity=<severity>]
 : Severity level.
 
@@ -116,6 +133,7 @@ wp plugin check akismet --format=json
 wp plugin check akismet --format=ctrf
 wp plugin check akismet --mode=update
 wp plugin check akismet --use-pcpignore
+wp plugin check akismet --use-distignore
 wp plugin check akismet --ai
 wp plugin check akismet --ai --ai-model=openai::gpt-4o
 ```
