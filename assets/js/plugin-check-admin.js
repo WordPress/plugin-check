@@ -159,6 +159,21 @@
 		const plugin = pluginsList.value;
 		const categories = getSelectedValues( categoriesList );
 		const types = getSelectedValues( typesList );
+
+		// Do not run with nothing selected; an empty list would otherwise mean "all".
+		const emptyKey = ! categories.length
+			? 'noCategoriesSelected'
+			: ! types.length && 'noTypesSelected';
+		if ( emptyKey ) {
+			const message = defaultString( emptyKey );
+			clientError.innerText = message;
+			clientError.classList.remove( 'is-hidden' );
+			clientError.focus();
+			announce( message );
+			resetForm();
+			return;
+		}
+
 		const useAiChecked = useAi && useAi.checked ? 1 : 0;
 		const usePcpignoreChecked =
 			usePcpignore && usePcpignore.checked ? 1 : 0;
