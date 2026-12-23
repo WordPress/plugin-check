@@ -101,14 +101,6 @@ jobs:
         run: |
           echo "${PWD}/vendor/bin" >> $GITHUB_PATH
 
-      - name: Install WP-CLI
-        run: |
-          curl -O https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
-          chmod +x wp-cli.phar
-          mkdir -p bin
-          mv wp-cli.phar bin/wp
-          echo "WP_CLI_BIN_DIR=${PWD}/bin" >> $GITHUB_ENV
-
       - name: Update PHPUnit to get latest php-code-coverage library
         if: ${{ matrix.coverage == true }}
         # phpunit/phpunit has to be updated as the one in use provides an older version of phpunit/php-code-coverage,

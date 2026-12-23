@@ -68,7 +68,11 @@ final class Plugin_Check_Command {
 	 * ## OPTIONS
 	 *
 	 * <plugin>
-	 * : The plugin to check. Plugin name.
+	 * : The plugin to check. Accepts an installed plugin slug or basename (e.g. `akismet` or
+	 * `akismet/akismet.php`), a path to a plugin directory, or a URL to a plugin ZIP file.
+	 * A directory path lets you check plugins outside `wp-content/plugins`, such as a must-use
+	 * plugin in its own directory. The directory must contain a top-level PHP file with a
+	 * `Plugin Name` header. Single-file must-use plugins need to be moved into a directory first.
 	 *
 	 * [--checks=<checks>]
 	 * : Only runs checks provided as an argument in comma-separated values, e.g. i18n_usage, late_escaping. Otherwise runs all checks.
@@ -99,7 +103,7 @@ final class Plugin_Check_Command {
 	 *   - strict-ctrf
 	 * ---
 	 *
-	 * [--categories]
+	 * [--categories=<categories>]
 	 * : Limit displayed results to include only specific categories Checks.
 	 *
 	 * [--fields=<fields>]
@@ -146,7 +150,8 @@ final class Plugin_Check_Command {
 	 * : Include warnings with lower severity than the threshold as other type.
 	 *
 	 * [--slug=<slug>]
-	 * : Slug to override the default.
+	 * : Slug to override the default. When a directory path is given, the default is the directory
+	 * name. When a ZIP URL is given, the default is the file name without `.zip`.
 	 *
 	 * [--mode=<mode>]
 	 * : Mode to run the checks in. Options are 'new' (default) or 'update'.
@@ -174,6 +179,8 @@ final class Plugin_Check_Command {
 	 *   wp plugin check akismet --use-pcpignore
 	 *   wp plugin check akismet --ai
 	 *   wp plugin check akismet --ai --ai-model=openai::gpt-4o
+	 *   wp plugin check wp-content/mu-plugins/my-plugin
+	 *   wp plugin check /path/to/build --slug=my-plugin
 	 *
 	 * @subcommand check
 	 *
@@ -221,6 +228,14 @@ final class Plugin_Check_Command {
 
 		// Create the categories array from CLI arguments.
 		$categories = isset( $options['categories'] ) ? wp_parse_list( $options['categories'] ) : array();
+
+		$invalid_categories_message = $this->get_invalid_categories_message( $categories );
+		if ( '' !== $invalid_categories_message ) {
+			// The runner may already have prepared the runtime environment, so clean it up before stopping.
+			Plugin_Request_Utility::destroy_runner();
+
+			WP_CLI::error( $invalid_categories_message );
+		}
 
 		$excluded_directories = isset( $options['exclude-directories'] ) ? wp_parse_list( $options['exclude-directories'] ) : array();
 
@@ -449,7 +464,7 @@ final class Plugin_Check_Command {
 	 *   - json
 	 * ---
 	 *
-	 * [--categories]
+	 * [--categories=<categories>]
 	 * : Limit displayed results to include only specific categories.
 	 *
 	 * [--include-experimental]
@@ -493,7 +508,13 @@ final class Plugin_Check_Command {
 
 		// Filters the checks by specific categories.
 		if ( ! empty( $options['categories'] ) ) {
-			$categories = array_map( 'trim', explode( ',', $options['categories'] ) );
+			$categories = wp_parse_list( $options['categories'] );
+
+			$invalid_categories_message = $this->get_invalid_categories_message( $categories );
+			if ( '' !== $invalid_categories_message ) {
+				WP_CLI::error( $invalid_categories_message );
+			}
+
 			$collection = Check_Categories::filter_checks_by_categories( $collection, $categories );
 		}
 
@@ -605,6 +626,35 @@ final class Plugin_Check_Command {
 		}
 
 		return $categories;
+	}
+
+	/**
+	 * Returns an error message for any of the given categories that are not registered check categories.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param array $categories List of category slugs passed to `--categories`.
+	 * @return string Error message, or an empty string if all categories are valid.
+	 */
+	private function get_invalid_categories_message( array $categories ): string {
+		$valid_categories   = Check_Categories::get_category_slugs();
+		$invalid_categories = array_values( array_unique( array_diff( $categories, $valid_categories ) ) );
+
+		if ( empty( $invalid_categories ) ) {
+			return '';
+		}
+
+		return sprintf(
+			/* translators: 1: Comma-separated list of invalid categories, 2: Comma-separated list of valid categories. */
+			_n(
+				'Invalid category: %1$s. Valid categories are: %2$s.',
+				'Invalid categories: %1$s. Valid categories are: %2$s.',
+				count( $invalid_categories ),
+				'plugin-check'
+			),
+			implode( ', ', $invalid_categories ),
+			implode( ', ', $valid_categories )
+		);
 	}
 
 	/**
