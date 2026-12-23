@@ -12,7 +12,7 @@ namespace WordPress\Plugin_Check\Traits;
  *
  * The using class provides get_previous_significant_token_index().
  *
- * @since 2.2.0
+ * @since 2.3.0
  */
 trait Function_Declaration_Utils {
 
@@ -21,7 +21,7 @@ trait Function_Declaration_Utils {
 	 *
 	 * Methods and namespaced functions are skipped, as they cannot stand in for a WordPress function.
 	 *
-	 * @since 2.2.0
+	 * @since 2.3.0
 	 *
 	 * @param array $php_files PHP file paths.
 	 * @return array<string, string> Path of the file declaring each function, keyed by lowercase function name.
@@ -44,7 +44,7 @@ trait Function_Declaration_Utils {
 	/**
 	 * Collects the global functions declared in a token stream.
 	 *
-	 * @since 2.2.0
+	 * @since 2.3.0
 	 *
 	 * @param array $tokens Token stream.
 	 * @return array<string, true> Map of declared function names, keyed by lowercase name.
@@ -81,7 +81,7 @@ trait Function_Declaration_Utils {
 	/**
 	 * Tracks brace and parenthesis depth, which braces open a class-like body, and the end of a `use` statement.
 	 *
-	 * @since 2.2.0
+	 * @since 2.3.0
 	 *
 	 * @param array|string $token Current token.
 	 * @param array        $state Scan state, updated in place.
@@ -123,7 +123,7 @@ trait Function_Declaration_Utils {
 	/**
 	 * Tracks namespace declarations, `use` statements and the start of class-like declarations.
 	 *
-	 * @since 2.2.0
+	 * @since 2.3.0
 	 *
 	 * @param array $tokens Token stream.
 	 * @param int   $index  Current token index.
@@ -159,7 +159,7 @@ trait Function_Declaration_Utils {
 	/**
 	 * Checks whether a token starts a class, interface, trait or enum declaration.
 	 *
-	 * @since 2.2.0
+	 * @since 2.3.0
 	 *
 	 * @param array $tokens Token stream.
 	 * @param int   $index  Current token index.
@@ -169,9 +169,14 @@ trait Function_Declaration_Utils {
 		$token = $tokens[ $index ];
 
 		if ( in_array( $token[0], array( T_CLASS, T_INTERFACE, T_TRAIT ), true ) || ( defined( 'T_ENUM' ) && constant( 'T_ENUM' ) === $token[0] ) ) {
-			// Skip `Foo::class`.
+			// Skip `Foo::class` and keyword-named methods; a keyword-named constant has no name after it.
 			$previous_token = $this->get_previous_significant_token( $tokens, $index );
-			return ! is_array( $previous_token ) || T_DOUBLE_COLON !== $previous_token[0];
+			if ( is_array( $previous_token ) && in_array( $previous_token[0], array( T_DOUBLE_COLON, T_FUNCTION ), true ) ) {
+				return false;
+			}
+
+			$next_token = $this->get_next_significant_token( $tokens, $index );
+			return T_CLASS === $token[0] || ( is_array( $next_token ) && T_STRING === $next_token[0] );
 		}
 
 		// Before PHP 8.1, `enum Foo` is tokenized as two plain strings.
@@ -182,7 +187,7 @@ trait Function_Declaration_Utils {
 	/**
 	 * Gets the name of the global function declared at a token, if any.
 	 *
-	 * @since 2.2.0
+	 * @since 2.3.0
 	 *
 	 * @param array $tokens Token stream.
 	 * @param int   $index  Current token index.
@@ -203,7 +208,7 @@ trait Function_Declaration_Utils {
 	/**
 	 * Gets the token after a `function` keyword that would hold the function's name.
 	 *
-	 * @since 2.2.0
+	 * @since 2.3.0
 	 *
 	 * @param array $tokens Token stream.
 	 * @param int   $index  Index of the `function` keyword.
@@ -225,7 +230,7 @@ trait Function_Declaration_Utils {
 	/**
 	 * Finds the next token that is not whitespace or a comment.
 	 *
-	 * @since 2.2.0
+	 * @since 2.3.0
 	 *
 	 * @param array $tokens Token stream.
 	 * @param int   $index  Current token index.
@@ -245,7 +250,7 @@ trait Function_Declaration_Utils {
 	/**
 	 * Gets the next significant token.
 	 *
-	 * @since 2.2.0
+	 * @since 2.3.0
 	 *
 	 * @param array $tokens Token stream.
 	 * @param int   $index  Current token index.
@@ -259,7 +264,7 @@ trait Function_Declaration_Utils {
 	/**
 	 * Gets the previous significant token.
 	 *
-	 * @since 2.2.0
+	 * @since 2.3.0
 	 *
 	 * @param array $tokens Token stream.
 	 * @param int   $index  Current token index.
