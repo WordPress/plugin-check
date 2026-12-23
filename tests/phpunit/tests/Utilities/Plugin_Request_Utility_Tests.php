@@ -294,6 +294,10 @@ class Plugin_Request_Utility_Tests extends WP_UnitTestCase {
 		$this->assertSame( array( 'build', '/dist', 'src', 'plain', '' ), $result );
 		$this->assertTrue( Ignore_Matcher::is_file_in_ignored_directory( '/var/www/plugin/build/app.js', '/var/www/plugin', $result ) );
 		$this->assertTrue( Ignore_Matcher::is_file_in_ignored_directory( '/var/www/plugin/dist/app.js', '/var/www/plugin', $result ) );
+
+		// Removing the trailing slash must not loosen the matching: a name matches whole directories only, and an anchored entry matches at the plugin root only.
+		$this->assertFalse( Ignore_Matcher::is_file_in_ignored_directory( '/var/www/plugin/rebuild/app.js', '/var/www/plugin', $result ) );
+		$this->assertFalse( Ignore_Matcher::is_file_in_ignored_directory( '/var/www/plugin/nested/dist/app.js', '/var/www/plugin', $result ) );
 	}
 
 	public function test_filter_ignore_files() {
