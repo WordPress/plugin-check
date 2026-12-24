@@ -48,7 +48,13 @@ final class LocalhostSniff extends Sniff {
 			return;
 		}
 
-		if ( preg_match_all( '#(https?:)?\/\/(localhost|127.0.0.1|(.*\.local(host)?))\/#i', $content, $matches ) > 0 ) {
+		/*
+		 * Matches a local host with an optional port. The lookahead makes sure that the host
+		 * ends there, so that domains such as localhost.example.com are not matched.
+		 */
+		$pattern = '~(?:https?:)?//(?:localhost|127\.0\.0\.1|[^\s/?#\'"]+\.local(?:host)?)(?::\d+)?(?![\w-]|\.\w)~i';
+
+		if ( preg_match_all( $pattern, $content, $matches ) > 0 ) {
 			foreach ( $matches[0] as $match ) {
 				$this->phpcsFile->addError(
 					'Do not use Localhost/127.0.0.1/*.local in your code. Found: %s',
