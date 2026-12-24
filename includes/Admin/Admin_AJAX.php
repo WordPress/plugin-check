@@ -322,7 +322,7 @@ final class Admin_AJAX {
 		// Include AI analysis results if available.
 		$ai_analysis = $results->get_ai_analysis();
 		if ( ! empty( $ai_analysis ) ) {
-			$response_data['ai_analysis'] = $ai_analysis;
+			$response_data['ai_analysis'] = $this->kses_ai_analysis( $ai_analysis );
 		}
 
 		// Include AI statistics if available.
@@ -351,14 +351,86 @@ final class Admin_AJAX {
 		);
 
 		if ( in_array( 'error', $types, true ) ) {
-			$response['errors'] = $results->get_errors();
+			$response['errors'] = $this->kses_result_tree( $results->get_errors() );
 		}
 
 		if ( in_array( 'warning', $types, true ) ) {
-			$response['warnings'] = $results->get_warnings();
+			$response['warnings'] = $this->kses_result_tree( $results->get_warnings() );
 		}
 
 		return $response;
+	}
+
+	/**
+	 * Filters the messages in a result tree to safe HTML.
+	 *
+	 * The Admin screen prints messages as HTML, and a message can quote text
+	 * from the scanned plugin's code.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param array $tree Results keyed by file, line and column.
+	 * @return array The results with filtered messages.
+	 */
+	private function kses_result_tree( array $tree ) {
+		foreach ( $tree as $file => $lines ) {
+			foreach ( $lines as $line => $columns ) {
+				foreach ( $columns as $column => $entries ) {
+					foreach ( $entries as $index => $entry ) {
+						if ( isset( $entry['message'] ) && is_string( $entry['message'] ) ) {
+							$tree[ $file ][ $line ][ $column ][ $index ]['message'] = wp_kses( $entry['message'], self::allowed_result_html() );
+						}
+					}
+				}
+			}
+		}
+
+		return $tree;
+	}
+
+	/**
+	 * Filters the AI reasoning and recommendation text to safe HTML.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param array $ai_analysis AI analysis entries.
+	 * @return array The entries with filtered text.
+	 */
+	private function kses_ai_analysis( array $ai_analysis ) {
+		foreach ( $ai_analysis as $key => $analysis ) {
+			if ( ! is_array( $analysis ) ) {
+				continue;
+			}
+
+			foreach ( array( 'reasoning', 'recommendation' ) as $field ) {
+				if ( isset( $analysis[ $field ] ) && is_string( $analysis[ $field ] ) ) {
+					$ai_analysis[ $key ][ $field ] = wp_kses( $analysis[ $field ], self::allowed_result_html() );
+				}
+			}
+		}
+
+		return $ai_analysis;
+	}
+
+	/**
+	 * Gets the HTML allowed in result messages shown on the Admin screen.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @return array Allowed tags and attributes, as wp_kses() expects them.
+	 */
+	private static function allowed_result_html() {
+		return array(
+			'a'      => array(
+				'href'   => true,
+				'target' => true,
+				'rel'    => true,
+			),
+			'br'     => array(),
+			'code'   => array(),
+			'em'     => array(),
+			'strong' => array(),
+		);
 	}
 
 	/**
