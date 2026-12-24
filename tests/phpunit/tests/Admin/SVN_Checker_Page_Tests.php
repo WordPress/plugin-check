@@ -14,9 +14,23 @@ class SVN_Checker_Page_Tests extends WP_UnitTestCase {
 
 	protected $svn_checker_page;
 
+	protected $original_plugin_page;
+
+	protected $original_pagenow;
+
 	public function set_up() {
 		parent::set_up();
 		$this->svn_checker_page = new SVN_Checker_Page();
+
+		$this->original_plugin_page = $GLOBALS['plugin_page'] ?? null;
+		$this->original_pagenow     = $GLOBALS['pagenow'] ?? null;
+	}
+
+	public function tear_down() {
+		$GLOBALS['plugin_page'] = $this->original_plugin_page;
+		$GLOBALS['pagenow']     = $this->original_pagenow;
+
+		parent::tear_down();
 	}
 
 	public function test_add_hooks() {
@@ -50,6 +64,8 @@ class SVN_Checker_Page_Tests extends WP_UnitTestCase {
 	}
 
 	public function test_render_page() {
+		$this->simulate_svn_checker_page_request();
+
 		ob_start();
 		$this->svn_checker_page->render_page();
 		$output = ob_get_clean();
@@ -59,6 +75,7 @@ class SVN_Checker_Page_Tests extends WP_UnitTestCase {
 	}
 
 	public function test_render_page_with_slug_from_query_arg() {
+		$this->simulate_svn_checker_page_request();
 		$_GET['plugin_slug'] = 'hello-dolly';
 
 		ob_start();
@@ -75,5 +92,13 @@ class SVN_Checker_Page_Tests extends WP_UnitTestCase {
 
 		$this->assertFalse( wp_style_is( 'plugin-check-svn-checker', 'enqueued' ) );
 		$this->assertFalse( wp_script_is( 'plugin-check-svn-checker', 'enqueued' ) );
+	}
+
+	private function simulate_svn_checker_page_request() {
+		// Set the globals that wp-admin/admin.php sets when it loads this page.
+		// Without them, get_admin_page_title() passes a null $plugin_page to
+		// get_plugin_page_hook(), which triggers a PHP 8.1+ deprecation notice.
+		$GLOBALS['plugin_page'] = SVN_Checker_Page::MENU_SLUG;
+		$GLOBALS['pagenow']     = 'tools.php';
 	}
 }
