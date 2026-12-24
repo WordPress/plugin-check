@@ -533,7 +533,8 @@ class Plugin_Readme_Check extends Abstract_File_Check {
 		}
 
 		foreach ( $notices as $version => $notice ) {
-			if ( strlen( $notice ) > $maximum_characters ) {
+			// Count characters, not bytes or the HTML entities added by the parser.
+			if ( mb_strlen( html_entity_decode( $notice, ENT_QUOTES ) ) > $maximum_characters ) {
 				if ( empty( $version ) ) {
 					/* translators: %d: maximum limit. */
 					$message = sprintf( _n( 'The upgrade notice exceeds the limit of %d character.', 'The upgrade notice exceeds the limit of %d characters.', $maximum_characters, 'plugin-check' ), $maximum_characters );
