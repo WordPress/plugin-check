@@ -8,7 +8,6 @@
 namespace PluginCheckCS\PluginCheck\Sniffs\CodeAnalysis;
 
 use PHP_CodeSniffer\Util\Tokens;
-use PHPCSUtils\Utils\MessageHelper;
 use PHPCSUtils\Utils\PassedParameters;
 use PHPCSUtils\Utils\TextStrings;
 use WordPressCS\WordPress\Sniff;
@@ -57,7 +56,7 @@ final class ErrorReportingSniff extends Sniff {
 		// 2. Check for ini_set(...) or ini_alter(...) call.
 		if ( in_array( $content, array( 'ini_set', 'ini_alter' ), true ) ) {
 			if ( $this->is_target_function( $stackPtr ) ) {
-				$parameters = PassedParameters::getParameters( $this->phpcsFile, $stackPtr );
+				$parameters  = PassedParameters::getParameters( $this->phpcsFile, $stackPtr );
 				$first_param = PassedParameters::getParameterFromStack( $parameters, 1, 'option' );
 				if ( false !== $first_param ) {
 					$param_value = TextStrings::stripQuotes( $first_param['clean'] );
@@ -77,10 +76,10 @@ final class ErrorReportingSniff extends Sniff {
 		// 3. Check for define(...) call.
 		if ( 'define' === $content ) {
 			if ( $this->is_target_function( $stackPtr ) ) {
-				$parameters = PassedParameters::getParameters( $this->phpcsFile, $stackPtr );
+				$parameters  = PassedParameters::getParameters( $this->phpcsFile, $stackPtr );
 				$first_param = PassedParameters::getParameterFromStack( $parameters, 1, 'constant_name' );
 				if ( false !== $first_param ) {
-					$param_value = TextStrings::stripQuotes( $first_param['clean'] );
+					$param_value     = TextStrings::stripQuotes( $first_param['clean'] );
 					$debug_constants = array(
 						'WP_DEBUG',
 						'WP_DEBUG_LOG',
