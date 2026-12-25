@@ -23,6 +23,7 @@ use WP_CLI;
  * Plugin check command.
  *
  * @SuppressWarnings(PHPMD.ExcessiveClassComplexity)
+ * @SuppressWarnings(PHPMD.ExcessiveClassLength)
  */
 final class Plugin_Check_Command {
 
