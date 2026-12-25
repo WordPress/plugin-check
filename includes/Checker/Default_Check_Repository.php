@@ -104,6 +104,7 @@ class Default_Check_Repository extends Empty_Check_Repository {
 				'direct_file_access'         => new Checks\Plugin_Repo\Direct_File_Access_Check(),
 				'external_admin_menu_links'  => new Checks\Plugin_Repo\External_Admin_Menu_Links_Check(),
 				'menu_image_icon'            => new Checks\Plugin_Repo\Menu_Image_Icon_Check(),
+				'personal_data_eraser'       => new Checks\Plugin_Repo\Personal_Data_Eraser_Check(),
 				'wp_functions_compatibility' => new Checks\Plugin_Repo\WP_Functions_Compatibility_Check(),
 				'ai_provider'                => new Checks\General\AI_Provider_Check(),
 				'react_usage'                => new Checks\General\React_Usage_Check(),
