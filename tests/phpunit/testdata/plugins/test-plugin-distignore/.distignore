@@ -1,0 +1,7 @@
+# Files left out of the production zip.
+/.distignore
+/bin/
+docs
+*.map
+src/**/*.scss
+!/assets/keep.map

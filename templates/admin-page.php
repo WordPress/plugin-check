@@ -90,7 +90,7 @@
 					<div id="plugin-check__pcpignore-container">
 						<h4><?php esc_html_e( 'Custom Exclusions', 'plugin-check' ); ?></h4>
 						<p>
-							<label><input type="checkbox" value="use-pcpignore" id="plugin-check__use-pcpignore" /> <?php esc_html_e( 'Use .pcpignore custom exclusions', 'plugin-check' ); ?></label>
+							<label><input type="checkbox" value="use-pcpignore" id="plugin-check__use-pcpignore" /> <?php esc_html_e( 'Use custom exclusions', 'plugin-check' ); ?></label>
 						</p>
 					</div>
 				</div>
