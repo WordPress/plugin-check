@@ -13,6 +13,7 @@ use RecursiveIteratorIterator;
 use WordPress\Plugin_Check\Checker\Check_Context;
 use WordPress\Plugin_Check\Checker\Check_Result;
 use WordPress\Plugin_Check\Checker\Static_Check;
+use WordPress\Plugin_Check\Utilities\Ignore_Matcher;
 use WordPress\Plugin_Check\Utilities\Plugin_Request_Utility;
 
 /**
@@ -285,9 +286,10 @@ abstract class Abstract_File_Check implements Static_Check {
 		} else {
 			$iterator = new RecursiveIteratorIterator( new RecursiveDirectoryIterator( $location ) );
 
+			$plugin_root           = untrailingslashit( $location );
 			$directories_to_ignore = Plugin_Request_Utility::get_directories_to_ignore();
+			$files_to_ignore       = Plugin_Request_Utility::get_files_to_ignore();
 
-			$files_to_ignore        = Plugin_Request_Utility::get_files_to_ignore();
 			$directories_to_include = Plugin_Request_Utility::get_directories_to_include();
 			$files_to_include       = Plugin_Request_Utility::get_files_to_include();
 			$ignore_patterns        = Plugin_Request_Utility::get_files_to_ignore_patterns();
@@ -298,9 +300,6 @@ abstract class Abstract_File_Check implements Static_Check {
 				}
 
 				$file_path = wp_normalize_path( $file->getPathname() );
-
-				// Flag to check if the file should be included or not.
-				$include_file = true;
 
 				if ( ! empty( $directories_to_include ) || ! empty( $files_to_include ) ) {
 					$include_file = false;
@@ -326,34 +325,22 @@ abstract class Abstract_File_Check implements Static_Check {
 					}
 				}
 
-				foreach ( $directories_to_ignore as $directory ) {
-					// Check if the current file belongs to the directory you want to ignore.
-					if ( false !== strpos( $file_path, '/' . $directory . '/' ) ) {
-						$include_file = false;
-						break; // Skip the file if it matches any ignored directory.
+				if ( Ignore_Matcher::is_file_in_ignored_directory( $file_path, $plugin_root, $directories_to_ignore ) ) {
+					continue;
+				}
+
+				if ( Ignore_Matcher::is_file_ignored( $file_path, $plugin_root, $files_to_ignore ) ) {
+					continue;
+				}
+
+				$relative_path = substr( $file_path, strlen( $plugin_root ) + 1 );
+				foreach ( $ignore_patterns as $pattern ) {
+					if ( preg_match( $pattern, $relative_path ) ) {
+						continue 2;
 					}
 				}
 
-				foreach ( $files_to_ignore as $ignore_file ) {
-					if ( str_ends_with( $file_path, "/$ignore_file" ) ) {
-						$include_file = false;
-						break;
-					}
-				}
-
-				if ( $include_file && ! empty( $ignore_patterns ) ) {
-					$relative_path = substr( $file_path, strlen( $location ) + 1 );
-					foreach ( $ignore_patterns as $pattern ) {
-						if ( preg_match( $pattern, $relative_path ) ) {
-							$include_file = false;
-							break;
-						}
-					}
-				}
-
-				if ( $include_file ) {
-					self::$file_list_cache[ $location ][] = $file_path;
-				}
+				self::$file_list_cache[ $location ][] = $file_path;
 			}
 		}
 
