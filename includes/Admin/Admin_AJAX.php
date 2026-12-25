@@ -12,6 +12,7 @@ use InvalidArgumentException;
 use WordPress\Plugin_Check\Checker\AJAX_Runner;
 use WordPress\Plugin_Check\Checker\Runtime_Check;
 use WordPress\Plugin_Check\Checker\Runtime_Environment_Setup;
+use WordPress\Plugin_Check\Utilities\PCP_Ignore_Utility;
 use WordPress\Plugin_Check\Utilities\Plugin_Request_Utility;
 use WordPress\Plugin_Check\Utilities\Results_Exporter;
 use WP_Error;
@@ -113,7 +114,6 @@ final class Admin_AJAX {
 	 * @since 1.8.0
 	 *
 	 * @param AJAX_Runner $runner The runner to configure.
-	 * @return array The configuration used.
 	 */
 	private function configure_runner( $runner ) {
 		$checks               = filter_input( INPUT_POST, 'checks', FILTER_DEFAULT, FILTER_FORCE_ARRAY );
@@ -124,11 +124,6 @@ final class Admin_AJAX {
 		$runner->set_experimental_flag( $include_experimental );
 		$runner->set_check_slugs( $checks );
 		$runner->set_plugin( $plugin );
-
-		return array(
-			'checks' => $checks,
-			'plugin' => $plugin,
-		);
 	}
 
 	/**
@@ -167,7 +162,7 @@ final class Admin_AJAX {
 		}
 
 		try {
-			$config = $this->configure_runner( $runner );
+			$this->configure_runner( $runner );
 
 			$checks_to_run = $runner->get_checks_to_run();
 		} catch ( Exception $error ) {
@@ -188,8 +183,6 @@ final class Admin_AJAX {
 		wp_send_json_success(
 			array(
 				'message' => $message,
-				'plugin'  => $config['plugin'],
-				'checks'  => $config['checks'],
 			)
 		);
 	}
@@ -228,19 +221,21 @@ final class Admin_AJAX {
 
 		$categories = filter_input( INPUT_POST, 'categories', FILTER_DEFAULT, FILTER_FORCE_ARRAY );
 		$categories = is_null( $categories ) ? array() : $categories;
-
-		$runner = $this->get_ajax_runner();
+		$checks     = filter_input( INPUT_POST, 'checks', FILTER_DEFAULT, FILTER_FORCE_ARRAY );
+		$checks     = is_null( $checks ) ? array() : $checks;
+		$use_ai     = 1 === filter_input( INPUT_POST, 'use-ai', FILTER_VALIDATE_INT );
+		$runner     = $this->get_ajax_runner();
 
 		if ( is_wp_error( $runner ) ) {
-			wp_send_json_error( $runner, 403 );
+			wp_send_json_error( $runner, 500 );
 		}
 
 		try {
 			$this->configure_runner( $runner );
 			$runner->set_categories( $categories );
+			$runner->set_use_ai( $use_ai );
 
-			$plugin_basename = $runner->get_plugin_basename();
-			$checks_to_run   = $runner->get_checks_to_run();
+			$checks_to_run = $runner->get_checks_to_run();
 		} catch ( Exception $error ) {
 			wp_send_json_error(
 				new WP_Error( 'invalid-checks', $error->getMessage() ),
@@ -250,7 +245,6 @@ final class Admin_AJAX {
 
 		wp_send_json_success(
 			array(
-				'plugin' => $plugin_basename,
 				'checks' => array_keys( $checks_to_run ),
 			)
 		);
@@ -260,6 +254,8 @@ final class Admin_AJAX {
 	 * Run checks.
 	 *
 	 * @since 1.0.0
+	 *
+	 * @SuppressWarnings(PHPMD.NPathComplexity)
 	 */
 	public function run_checks() {
 		$this->check_request_validity();
@@ -270,11 +266,45 @@ final class Admin_AJAX {
 			wp_send_json_error( $runner, 500 );
 		}
 
-		$types = filter_input( INPUT_POST, 'types', FILTER_DEFAULT, FILTER_FORCE_ARRAY );
-		$types = is_null( $types ) ? array() : $types;
+		$runner = Plugin_Request_Utility::get_runner();
+
+		if ( is_null( $runner ) ) {
+			$runner = new AJAX_Runner();
+		}
+
+		// Make sure we are using the correct runner instance.
+		if ( ! ( $runner instanceof AJAX_Runner ) ) {
+			wp_send_json_error(
+				new WP_Error( 'invalid-runner', __( 'AJAX Runner was not initialized correctly.', 'plugin-check' ) ),
+				500
+			);
+		}
+
+		$checks = filter_input( INPUT_POST, 'checks', FILTER_DEFAULT, FILTER_FORCE_ARRAY );
+		$checks = is_null( $checks ) ? array() : $checks;
+		$plugin = filter_input( INPUT_POST, 'plugin', FILTER_SANITIZE_FULL_SPECIAL_CHARS );
+
+		$include_experimental = 1 === filter_input( INPUT_POST, 'include-experimental', FILTER_VALIDATE_INT );
+		$use_ai               = 1 === filter_input( INPUT_POST, 'use-ai', FILTER_VALIDATE_INT );
+		$use_pcpignore        = 1 === filter_input( INPUT_POST, 'use-pcpignore', FILTER_VALIDATE_INT );
+		$types                = filter_input( INPUT_POST, 'types', FILTER_DEFAULT, FILTER_FORCE_ARRAY );
+		$types                = is_null( $types ) ? array( 'error', 'warning' ) : $types;
+
+		$pcpignore_warning = '';
 
 		try {
-			$this->configure_runner( $runner );
+			$runner->set_experimental_flag( $include_experimental );
+			$runner->set_check_slugs( $checks );
+			$runner->set_plugin( $plugin );
+			if ( $use_pcpignore ) {
+				$plugin_path = $runner->get_plugin_basename();
+				$plugin_path = is_dir( $plugin_path ) ? $plugin_path : WP_PLUGIN_DIR . '/' . $plugin_path;
+
+				PCP_Ignore_Utility::apply_exclusions( $plugin_path );
+
+				$pcpignore_warning = PCP_Ignore_Utility::get_warning();
+			}
+			$runner->set_use_ai( $use_ai );
 			$results = $runner->run();
 		} catch ( Exception $error ) {
 			wp_send_json_error(
@@ -284,6 +314,22 @@ final class Admin_AJAX {
 		}
 
 		$response_data = $this->prepare_results_response( $results, $types );
+
+		if ( '' !== $pcpignore_warning ) {
+			$response_data['pcpignore_warning'] = $pcpignore_warning;
+		}
+
+		// Include AI analysis results if available.
+		$ai_analysis = $results->get_ai_analysis();
+		if ( ! empty( $ai_analysis ) ) {
+			$response_data['ai_analysis'] = $ai_analysis;
+		}
+
+		// Include AI statistics if available.
+		$ai_stats = $results->get_ai_stats();
+		if ( ! empty( $ai_stats ) ) {
+			$response_data['ai_stats'] = $ai_stats;
+		}
 
 		wp_send_json_success( $response_data );
 	}
@@ -314,7 +360,6 @@ final class Admin_AJAX {
 
 		return $response;
 	}
-
 
 	/**
 	 * Handles exporting Plugin Check results.
