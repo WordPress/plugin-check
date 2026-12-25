@@ -1,8 +1,8 @@
 === Plugin Check (PCP) ===
 
 Contributors:      wordpressdotorg
-Tested up to:      7.0
-Stable tag:        1.9.0
+Tested up to:      7.2
+Stable tag:        2.2.0
 License:           GPLv2 or later
 License URI:       https://www.gnu.org/licenses/gpl-2.0.html
 Tags:              plugin best practices, testing, accessibility, performance, security
@@ -40,6 +40,14 @@ Plugin Check now includes an AI-powered Plugin Namer tool (accessible via _Tools
 The Plugin Namer provides instant feedback with actionable suggestions, helping you choose a clear, unique, and policy-compliant name that stands out in the plugin directory. This feature requires WordPress 7.0+ and configured AI connectors.
 
 **Important:** The Plugin Namer tool provides guidance only and is not definitive. All plugin name decisions are subject to final review and approval by the WordPress.org Plugins team reviewers.
+
+**SVN Checker Tool**
+
+Plugin Check also includes an SVN Checker tool (accessible via _Tools > Plugin Check SVN_) that scans a plugin's WordPress.org SVN repository for unexpected files, folders, and zip archives. This helps plugin authors and reviewers ensure that only the intended files are present in the plugin's `trunk`, `tags`, and `assets` directories before or after a release.
+
+= Checks reviewed by AI =
+
+When AI analysis is enabled, Plugin Check can review selected results to help identify likely false positives. Related issues are grouped and analyzed with prompts tailored to the type of check, using the surrounding code as context. The AI review does not remove or change the original results, but adds an additional summary that highlights which findings may need human review before taking action.
 
 == Installation ==
 
@@ -80,6 +88,67 @@ To be approved in the WordPress.org plugin directory, a plugin must typically pa
 In any case, passing the checks in this tool likely helps to achieve a smooth plugin review process, but is no guarantee that a plugin will be approved in the WordPress.org plugin directory.
 
 == Changelog ==
+
+= 2.2.0 =
+
+* Enhancement - Add React usage check to detect React 19 incompatibilities.
+* Enhancement - Add `menu_image_icon` check to detect raster image admin menu icons.
+* Enhancement - Add sniff to detect direct access to AI Connector API keys.
+* Enhancement - Add opt-in `.pcpignore` exclusions.
+* Enhancement - Enforce "Tested up to" exclusively in the readme file.
+* Enhancement - Allow includes of safe files in the direct file access check.
+* Enhancement - Reject unknown categories in `wp plugin check` and `wp plugin list-checks`.
+* Enhancement - Add Blue Oak license to the allowed licenses.
+* Enhancement - Clarify the `Requires Plugins` directory availability warning.
+* Enhancement - Make the AI false-positive summary translatable.
+* Enhancement - Improve AI sanitization prompt to avoid false positives for password, token, and API key fields.
+* Enhancement - Improve admin UI accessibility.
+* Fix - Fix false positive for the `auto_update_plugins` option.
+* Fix - Fix "Check it!" button failing silently with a nonce error.
+* Fix - Define plugin constants when `cli.php` is loaded without the plugin active.
+* Chore - Document check result codes and severity.
+* Chore - Add unit test coverage for `Amend_Check_Result`, `Readme_Utils` and `Ignore_Matcher`.
+* Chore - Update WordPress function since dataset.
+* Chore - Update Playground PR preview workflow.
+* Chore - Update development and CI dependencies.
+
+= 2.1.0 =
+
+* Enhancement - Add SVN Checker to detect unexpected files, folders, and zip archives in plugin SVN repositories.
+* Enhancement - Add PHP Error Reporting check to detect production-time changes to PHP error reporting settings.
+* Enhancement - Add AI Provider check to recommend the WordPress AI Client.
+* Enhancement - Validate each `Requires Plugins` dependency individually against the WordPress.org plugin directory.
+* Enhancement - Use distinct visual styles for different issue types in results.
+* Fix - Preserve Unicode characters in exported results.
+* Fix - Fix silently dropped WordPress core functions in the since-data generator.
+* Fix - Decouple AJAX calls in the admin UI and remove unnecessary return values.
+* Chore - Add AI features and configuration documentation.
+* Chore - Update WordPress function since dataset.
+* Chore - Update development and CI dependencies.
+
+= 2.0.0 =
+
+* Enhancement - Add WordPress functions compatibility check to flag usage of functions unavailable in a plugin's declared minimum WordPress version.
+* Enhancement - Add Write File check to detect plugins saving data in the plugin folder instead of the uploads directory or database.
+* Enhancement - Add batched AI false positive detection with check-specific prompts and AI model selection for WP-CLI.
+* Enhancement - Add CTRF export support for check results.
+* Enhancement - Add an error count summary to the Plugin Check UI.
+* Enhancement - Improve Direct File Access detection for library-style files.
+* Enhancement - Adjust checks for update mode.
+* Fix - Relax Update URI header validation for WordPress.org plugin URLs.
+* Fix - Improve WordPress functions compatibility detection to avoid PHP serialization false positives.
+* Fix - Respect `wp_supports_ai()` and text-capable model filtering in the Plugin Namer.
+* Fix - Show Plugin Namer token usage in results.
+* Fix - Recognize EUPL as a GPL-compatible license.
+* Fix - Improve internationalization for emoji-prefixed labels.
+* Fix - Update PHPCS sniffer repository links.
+* Tweak - Update WP-CLI runtime checks documentation.
+* Chore - Add automated WordPress function compatibility data generation.
+* Chore - Add AI usage disclosure to the pull request template.
+* Chore - Add AI coding agent instructions.
+* Chore - Clean up wp-env development and test configuration warnings.
+* Chore - Show a WordPress Playground preview button on pull requests.
+* Chore - Update development and CI dependencies.
 
 = 1.9.0 =
 
