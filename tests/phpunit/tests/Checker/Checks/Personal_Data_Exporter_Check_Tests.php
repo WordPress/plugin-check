@@ -246,7 +246,7 @@ PHP
 			),
 			'user metadata'                     => array(
 				<<<'PHP'
-update_metadata( 'user', 1, 'first_name', 'x' );
+update_metadata( 'user', 1, 'phone', 'x' );
 PHP
 				,
 				array( 2 ),
@@ -341,6 +341,74 @@ add_filter( 'wp_privacy_additional_user_profile_data', 'f' );
 PHP
 				,
 				array(),
+			),
+			'core exported user meta'           => array(
+				<<<'PHP'
+update_user_meta( 1, 'first_name', 'x' );
+update_metadata( 'user', 1, 'last_name', 'x' );
+PHP
+			,
+				array(),
+			),
+			'core name on profile screen'       => array(
+				<<<'PHP'
+add_action( 'show_user_profile', 'f' );
+update_user_meta( 1, 'first_name', 'x' );
+PHP
+			,
+				array(),
+			),
+			'core name on comment meta'         => array(
+				<<<'PHP'
+add_comment_meta( 1, 'first_name', 'x' );
+PHP
+			,
+				array( 2 ),
+			),
+			'core name as user option'          => array(
+				<<<'PHP'
+update_user_option( 1, 'last_name', 'x' );
+PHP
+			,
+				array( 2 ),
+			),
+			'contact methods not added'         => array(
+				<<<'PHP'
+apply_filters( 'user_contactmethods', array() );
+remove_filter( 'user_contactmethods', 'f' );
+PHP
+			,
+				array(),
+			),
+			'contact methods by loader'         => array(
+				<<<'PHP'
+$this->loader->add_filter( 'user_contactmethods', $p, 'f' );
+PHP
+			,
+				array( 2 ),
+			),
+			'escaped line breaks in table'      => array(
+				<<<'PHP'
+$sql = "CREATE TABLE t (\n\tid int,\n\temail varchar(100)\n)";
+PHP
+			,
+				array( 2 ),
+			),
+			'typed constant'                    => array(
+				<<<'PHP'
+class A { const string KEY = 'email'; }
+update_user_meta( 1, A::KEY, 'x' );
+PHP
+			,
+				array( 3 ),
+			),
+			'second constant in one statement'  => array(
+				<<<'PHP'
+const A = 'views', B = 'email';
+update_user_meta( 1, B, 'x' );
+PHP
+			,
+				array( 3 ),
 			),
 		);
 	}
