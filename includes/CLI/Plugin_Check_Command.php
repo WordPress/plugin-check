@@ -722,7 +722,7 @@ final class Plugin_Check_Command {
 		);
 
 		// If both errors and warnings are included, display the type of each result too.
-		if ( empty( $assoc_args['ignore_errors'] ) && empty( $assoc_args['ignore_warnings'] ) ) {
+		if ( empty( $assoc_args['ignore-errors'] ) && empty( $assoc_args['ignore-warnings'] ) ) {
 			$default_fields = array(
 				'line',
 				'column',
