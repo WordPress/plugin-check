@@ -175,15 +175,21 @@ final class Admin_Page {
 	 * @since 1.0.0
 	 */
 	public function enqueue_scripts() {
+		global $wp_locale;
+
 		wp_enqueue_script(
 			'plugin-check-admin',
 			WP_PLUGIN_CHECK_PLUGIN_DIR_URL . 'assets/js/plugin-check-admin.js',
 			array(
 				'wp-util',
+				'wp-a11y',
+				'wp-i18n',
 			),
 			WP_PLUGIN_CHECK_VERSION,
 			true
 		);
+
+		wp_set_script_translations( 'plugin-check-admin', 'plugin-check' );
 
 		wp_enqueue_style(
 			'plugin-check-admin',
@@ -204,7 +210,23 @@ final class Admin_Page {
 					'actionExportResults'             => Admin_AJAX::ACTION_EXPORT_RESULTS,
 					'successMessage'                  => __( 'No errors found.', 'plugin-check' ),
 					'errorMessage'                    => __( 'Errors were found.', 'plugin-check' ),
+					'settingsPageUrl'                 => admin_url( 'options-general.php?page=plugin-check-settings' ),
+					/* translators: %d: Number of errors found. */
+					'errorString'                     => __( '%d error', 'plugin-check' ),
+					/* translators: %d: Number of errors found. */
+					'errorsString'                    => __( '%d errors', 'plugin-check' ),
+					/* translators: %d: Number of warnings found. */
+					'warningString'                   => __( '%d warning', 'plugin-check' ),
+					/* translators: %d: Number of warnings found. */
+					'warningsString'                  => __( '%d warnings', 'plugin-check' ),
+					/* translators: 1: Formatted error count string (e.g. "3 errors"), 2: Formatted warning count string (e.g. "2 warnings"). */
+					'summaryBothTemplate'             => __( '%1$s and %2$s found.', 'plugin-check' ),
+					/* translators: %s: Formatted issue count string (e.g. "3 errors" or "2 warnings"). */
+					'summarySingleTemplate'           => __( '%s found.', 'plugin-check' ),
+					// Same separator number_format_i18n() uses. WP_Locale stores a space as "&nbsp;", so decode it for the escaped results template.
+					'thousandsSeparator'              => html_entity_decode( $wp_locale->number_format['thousands_sep'], ENT_QUOTES, 'UTF-8' ),
 					'strings'                         => array(
+						'checkingPlugin' => __( 'Running plugin checks…', 'plugin-check' ),
 						'exportCsv'      => __( 'Export CSV', 'plugin-check' ),
 						'exportJson'     => __( 'Export JSON', 'plugin-check' ),
 						'exportCtrf'     => __( 'Export CTRF', 'plugin-check' ),
@@ -378,6 +400,17 @@ final class Admin_Page {
 		);
 
 		ob_start();
+		require WP_PLUGIN_CHECK_PLUGIN_DIR_PATH . 'templates/results-false-positives.php';
+		$results_false_positives_template = ob_get_clean();
+		wp_print_inline_script_tag(
+			$results_false_positives_template,
+			array(
+				'id'   => 'tmpl-plugin-check-results-false-positives',
+				'type' => 'text/template',
+			)
+		);
+
+		ob_start();
 		require WP_PLUGIN_CHECK_PLUGIN_DIR_PATH . 'templates/results-complete.php';
 		$results_row_template = ob_get_clean();
 		wp_print_inline_script_tag(
@@ -408,6 +441,10 @@ final class Admin_Page {
 				flex-wrap: wrap;
 			}
 			.plugin-check__export-controls.is-hidden {
+				display: none;
+			}
+			/** Plugin Check Client Errors **/
+			#plugin-check__client-error.is-hidden {
 				display: none;
 			}
 		</style>
