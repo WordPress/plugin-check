@@ -13,6 +13,10 @@ Plugin description.
 
 Long notice message here. This is a sample text used as a placeholder in design, writing, or development projects. It contains no meaningful content but helps visualize the layout and typography. You can replace this paragraph with your actual content when it's ready. The quick brown fox jumps over the lazy dog. Meanwhile, designers and developers continue to use dummy text to fill in sections where final text is not yet available.
 
+= 1.0.2 =
+
+Short enough notice. It's under the limit, but it's got apostrophes and accents like café, naïve, résumé, crème brûlée, jalapeño, piñata, façade, déjà vu and São Paulo, so it's longer in bytes than in characters. Don't worry, it's fine. Don't worry, it's fine. Don't worry, it's fine. Don't worry,
+
 = 1.0.1 =
 
 Minor update. There should be no warning here.
