@@ -327,6 +327,42 @@ class Plugin_Readme_Check_Tests extends WP_UnitTestCase {
 		$this->assertSame( 7, $contributors_error[0]['severity'] );
 	}
 
+	public function test_missing_readme_header_names_are_not_translated() {
+		add_filter( 'wp_plugin_check_ignored_readme_warnings', '__return_empty_array' );
+
+		// Readme headers are always written in English, whatever the language of the message.
+		$translate = static function ( $translation, $text, $domain ) {
+			$german = array(
+				'Tested up to' => 'Getestet bis',
+				'Contributors' => 'Mitwirkende',
+			);
+
+			return 'plugin-check' === $domain && isset( $german[ $text ] ) ? $german[ $text ] : $translation;
+		};
+		add_filter( 'gettext', $translate, 10, 3 );
+
+		try {
+			$readme_check  = new Plugin_Readme_Check();
+			$check_context = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-plugin-readme-errors-upgrade-notice/load.php' );
+			$check_result  = new Check_Result( $check_context );
+
+			$readme_check->run( $check_result );
+
+			$errors = $check_result->get_errors();
+		} finally {
+			remove_filter( 'gettext', $translate );
+			remove_filter( 'wp_plugin_check_ignored_readme_warnings', '__return_empty_array' );
+		}
+
+		$tested_upto_error = array_values( wp_list_filter( $errors['readme.txt'][0][0], array( 'code' => 'missing_readme_header_tested' ) ) );
+		$this->assertCount( 1, $tested_upto_error );
+		$this->assertSame( 'The "Tested up to" header is missing in the readme file.', $tested_upto_error[0]['message'] );
+
+		$contributors_error = array_values( wp_list_filter( $errors['readme.txt'][0][0], array( 'code' => 'missing_readme_header_contributors' ) ) );
+		$this->assertCount( 1, $contributors_error );
+		$this->assertSame( 'The "Contributors" header is missing in the readme file.', $contributors_error[0]['message'] );
+	}
+
 	public function test_run_md_with_errors() {
 		$readme_check  = new Plugin_Readme_Check();
 		$check_context = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-plugin-readme-md-with-errors/load.php' );
@@ -767,11 +803,11 @@ class Plugin_Readme_Check_Tests extends WP_UnitTestCase {
 		$this->assertNotEmpty( $errors );
 		$this->assertArrayHasKey( 'load.php', $errors );
 
-		// Check for mismatched "Tested up to" error.
-		$this->assertCount( 1, wp_list_filter( $errors['load.php'][0][0], array( 'code' => 'mismatched_tested_up_to_header' ) ) );
+		// Check for "Tested up to" declared in the plugin header error.
+		$this->assertCount( 1, wp_list_filter( $errors['load.php'][0][0], array( 'code' => 'plugin_header_tested_up_to_not_allowed' ) ) );
 
 		// Verify the error message contains the correct versions.
-		$error_items   = wp_list_filter( $errors['load.php'][0][0], array( 'code' => 'mismatched_tested_up_to_header' ) );
+		$error_items   = wp_list_filter( $errors['load.php'][0][0], array( 'code' => 'plugin_header_tested_up_to_not_allowed' ) );
 		$error_message = reset( $error_items )['message'];
 		$this->assertStringContainsString( '6.7', $error_message );
 		$this->assertStringContainsString( '6.5', $error_message );
@@ -786,18 +822,15 @@ class Plugin_Readme_Check_Tests extends WP_UnitTestCase {
 
 		$errors = $check_result->get_errors();
 
-		// Should not have mismatched tested up to error when values match.
-		// Note: Other readme errors may still be present.
-		if ( ! empty( $errors ) ) {
-			foreach ( $errors as $file => $file_errors ) {
-				if ( isset( $file_errors[0][0] ) ) {
-					$this->assertCount( 0, wp_list_filter( $file_errors[0][0], array( 'code' => 'mismatched_tested_up_to_header' ) ) );
-				}
-			}
-		}
+		$this->assertNotEmpty( $errors );
+		$this->assertArrayHasKey( 'load.php', $errors );
 
-		// Explicitly assert that we checked for the error code.
-		$this->assertTrue( true );
+		// Even when the values match, declaring "Tested up to" in the header must be reported.
+		$this->assertCount( 1, wp_list_filter( $errors['load.php'][0][0], array( 'code' => 'plugin_header_tested_up_to_not_allowed' ) ) );
+
+		$error_items   = wp_list_filter( $errors['load.php'][0][0], array( 'code' => 'plugin_header_tested_up_to_not_allowed' ) );
+		$error_message = reset( $error_items )['message'];
+		$this->assertStringContainsString( '6.7', $error_message );
 	}
 
 	public function test_run_with_readme_only() {
@@ -809,12 +842,12 @@ class Plugin_Readme_Check_Tests extends WP_UnitTestCase {
 
 		$errors = $check_result->get_errors();
 
-		// Should not have mismatched tested up to error when only readme has the value.
+		// Should not report an error when "Tested up to" is only declared in the readme.
 		// Note: Other readme errors may still be present.
 		if ( ! empty( $errors ) ) {
 			foreach ( $errors as $file => $file_errors ) {
 				if ( isset( $file_errors[0][0] ) ) {
-					$this->assertCount( 0, wp_list_filter( $file_errors[0][0], array( 'code' => 'mismatched_tested_up_to_header' ) ) );
+					$this->assertCount( 0, wp_list_filter( $file_errors[0][0], array( 'code' => 'plugin_header_tested_up_to_not_allowed' ) ) );
 				}
 			}
 		}
@@ -832,18 +865,11 @@ class Plugin_Readme_Check_Tests extends WP_UnitTestCase {
 
 		$errors = $check_result->get_errors();
 
-		// Should not have mismatched tested up to error when only header has the value.
-		// Note: Other readme errors may still be present.
-		if ( ! empty( $errors ) ) {
-			foreach ( $errors as $file => $file_errors ) {
-				if ( isset( $file_errors[0][0] ) ) {
-					$this->assertCount( 0, wp_list_filter( $file_errors[0][0], array( 'code' => 'mismatched_tested_up_to_header' ) ) );
-				}
-			}
-		}
+		$this->assertNotEmpty( $errors );
+		$this->assertArrayHasKey( 'load.php', $errors );
 
-		// Explicitly assert that we checked for the error code.
-		$this->assertTrue( true );
+		// "Tested up to" declared only in the header must still be reported.
+		$this->assertCount( 1, wp_list_filter( $errors['load.php'][0][0], array( 'code' => 'plugin_header_tested_up_to_not_allowed' ) ) );
 	}
 
 	public function test_run_with_single_file_plugin() {
@@ -855,12 +881,12 @@ class Plugin_Readme_Check_Tests extends WP_UnitTestCase {
 
 		$errors = $check_result->get_errors();
 
-		// Should not have mismatched tested up to errors for single-file plugins.
+		// Should not report "Tested up to" header errors for single-file plugins.
 		// Note: Other header field errors may still be present.
 		if ( ! empty( $errors ) ) {
 			foreach ( $errors as $file => $file_errors ) {
 				if ( isset( $file_errors[0][0] ) ) {
-					$this->assertCount( 0, wp_list_filter( $file_errors[0][0], array( 'code' => 'mismatched_tested_up_to_header' ) ) );
+					$this->assertCount( 0, wp_list_filter( $file_errors[0][0], array( 'code' => 'plugin_header_tested_up_to_not_allowed' ) ) );
 				}
 			}
 		}
@@ -879,6 +905,6 @@ class Plugin_Readme_Check_Tests extends WP_UnitTestCase {
 		$errors = $check_result->get_errors();
 
 		// Should not have tested up to errors when readme doesn't exist.
-		$this->assertEmpty( wp_list_filter( $errors, array( 'code' => 'mismatched_tested_up_to_header' ) ) );
+		$this->assertEmpty( wp_list_filter( $errors, array( 'code' => 'plugin_header_tested_up_to_not_allowed' ) ) );
 	}
 }
