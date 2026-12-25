@@ -1222,14 +1222,14 @@
 				? ( errorCount === 1
 						? pluginCheck.errorString
 						: pluginCheck.errorsString
-				  ).replace( '%d', errorCount )
+					).replace( '%d', errorCount )
 				: '';
 		const warningLabel =
 			warningCount > 0
 				? ( warningCount === 1
 						? pluginCheck.warningString
 						: pluginCheck.warningsString
-				  ).replace( '%d', warningCount )
+					).replace( '%d', warningCount )
 				: '';
 
 		// Render the file table.
@@ -1389,14 +1389,14 @@
 				? ( errorCount === 1
 						? pluginCheck.errorString
 						: pluginCheck.errorsString
-				  ).replace( '%d', errorCount )
+					).replace( '%d', errorCount )
 				: '';
 		const warningLabel =
 			warningCount > 0
 				? ( warningCount === 1
 						? pluginCheck.warningString
 						: pluginCheck.warningsString
-				  ).replace( '%d', warningCount )
+					).replace( '%d', warningCount )
 				: '';
 
 		container.innerHTML += renderTemplate( 'plugin-check-results-table', {
