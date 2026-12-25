@@ -21,6 +21,6 @@
  * @param int $user_id User ID.
  */
 function test_pde_save_user_preference( $user_id ) {
-	update_user_meta( $user_id, 'test_pde_preference', 'some_value' );
+	update_user_meta( $user_id, 'test_pde_email', 'some_value' );
 }
 add_action( 'user_register', 'test_pde_save_user_preference' );

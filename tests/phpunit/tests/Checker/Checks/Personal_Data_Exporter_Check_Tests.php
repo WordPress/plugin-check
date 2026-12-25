@@ -87,7 +87,7 @@ class Personal_Data_Exporter_Check_Tests extends WP_UnitTestCase {
 		$this->assertFalse( $found, 'Unexpected missing_personal_data_exporter warning on a plugin with no personal data.' );
 	}
 
-	public function test_plugin_with_wpdb_insert_no_exporter_triggers_warning() {
+	public function test_plugin_with_personal_table_no_exporter_triggers_warning() {
 		$check_context = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-personal-data-exporter-with-wpdb-insert/load.php' );
 		$check_result  = new Check_Result( $check_context );
 
@@ -112,6 +112,268 @@ class Personal_Data_Exporter_Check_Tests extends WP_UnitTestCase {
 			}
 		}
 
-		$this->assertTrue( $found, 'Expected missing_personal_data_exporter warning for $wpdb->insert was not found.' );
+		$this->assertTrue( $found, 'Expected missing_personal_data_exporter warning for the personal table was not found.' );
+	}
+
+	/**
+	 * @dataProvider data_detection_rules
+	 */
+	public function test_detection_rules( $code, $expected_lines ) {
+		$this->assertSame( $expected_lines, $this->get_warning_lines( array( 'load.php' => "<?php\n" . $code ) ) );
+	}
+
+	public function data_detection_rules() {
+		return array(
+			'personal user meta key'            => array(
+				<<<'PHP'
+update_user_meta( 1, 'billing_phone', 'x' );
+PHP
+				,
+				array( 2 ),
+			),
+			'generic user meta key'             => array(
+				<<<'PHP'
+update_user_meta( 1, 'view_count', 'x' );
+PHP
+				,
+				array(),
+			),
+			'ip address is not an address'      => array(
+				<<<'PHP'
+update_user_meta( 1, 'last_ip_address', 'x' );
+PHP
+				,
+				array(),
+			),
+			'class constant key'                => array(
+				<<<'PHP'
+class A { const KEY = 'user_' . 'email'; function s() { update_user_meta( 1, self::KEY, 'x' ); } }
+PHP
+				,
+				array( 2 ),
+			),
+			'same constant name in two classes' => array(
+				<<<'PHP'
+class A { const KEY = 'view_count'; }
+class B { const KEY = 'email'; }
+update_user_meta( 1, A::KEY, 'x' );
+update_user_meta( 1, B::KEY, 'x' );
+PHP
+			,
+				array( 5 ),
+			),
+			'bare name is not a class constant' => array(
+				<<<'PHP'
+define( 'KEY', 'email' );
+class A { const KEY = 'view_count'; function s() { update_user_meta( 1, KEY, 'x' ); } }
+PHP
+			,
+				array( 3 ),
+			),
+			'constant after a class is global'  => array(
+				<<<'PHP'
+class A { const KEY = 'email'; }
+const KEY = 'view_count';
+update_user_meta( 1, A::KEY, 'x' );
+PHP
+			,
+				array( 4 ),
+			),
+			'conditional define keeps both'     => array(
+				<<<'PHP'
+if ( $a ) { define( 'K', 'email' ); } else { define( 'K', 'views' ); }
+update_user_meta( 1, K, 'x' );
+PHP
+			,
+				array( 3 ),
+			),
+			'personal key containing screen_'   => array(
+				<<<'PHP'
+update_user_meta( 1, 'profile_screen_name', 'x' );
+PHP
+			,
+				array( 2 ),
+			),
+			'unresolved key'                    => array(
+				<<<'PHP'
+update_user_meta( 1, $key, 'x' );
+PHP
+				,
+				array(),
+			),
+			'fully qualified call'              => array(
+				<<<'PHP'
+\update_user_meta( 1, 'email', 'x' );
+PHP
+				,
+				array( 2 ),
+			),
+			'comment only'                      => array(
+				<<<'PHP'
+// update_user_meta( 1, 'email', 'x' );
+PHP
+				,
+				array(),
+			),
+			'nullsafe method'                   => array(
+				<<<'PHP'
+$repo?->update_user_meta( 1, 'email' );
+PHP
+				,
+				array(),
+			),
+			'every match is reported'           => array(
+				<<<'PHP'
+update_user_meta( 1, 'email', 'x' );
+add_comment_meta( 1, 'phone', 'x' );
+PHP
+				,
+				array( 2, 3 ),
+			),
+			'post meta email'                   => array(
+				<<<'PHP'
+update_post_meta( 1, '_from_email', 'x' );
+PHP
+				,
+				array( 2 ),
+			),
+			'post meta setting'                 => array(
+				<<<'PHP'
+update_post_meta( 1, '_email_template', 'x' );
+PHP
+				,
+				array(),
+			),
+			'user metadata'                     => array(
+				<<<'PHP'
+update_metadata( 'user', 1, 'first_name', 'x' );
+PHP
+				,
+				array( 2 ),
+			),
+			'registered user meta'              => array(
+				<<<'PHP'
+register_meta( 'user', 'oauth_token', array() );
+PHP
+				,
+				array( 2 ),
+			),
+			'user option'                       => array(
+				<<<'PHP'
+update_user_option( 1, 'avatar', 'x' );
+PHP
+				,
+				array( 2 ),
+			),
+			'profile screen fields'             => array(
+				<<<'PHP'
+add_action( 'show_user_profile', 'f' );
+update_user_meta( 1, 'mastodon', 'x' );
+PHP
+				,
+				array( 3 ),
+			),
+			'profile screen with notice key'    => array(
+				<<<'PHP'
+add_action( 'show_user_profile', 'f' );
+update_user_meta( 1, 'dismissed_notice', 1 );
+PHP
+				,
+				array(),
+			),
+			'contact methods'                   => array(
+				<<<'PHP'
+add_filter( 'user_contactmethods', 'f' );
+PHP
+				,
+				array( 2 ),
+			),
+			'eraser without exporter'           => array(
+				<<<'PHP'
+add_filter( 'wp_privacy_personal_data_erasers', 'f' );
+PHP
+				,
+				array( 2 ),
+			),
+			'insert without table definition'   => array(
+				<<<'PHP'
+$wpdb->insert( 't', array( 'email' => 'x' ) );
+PHP
+				,
+				array(),
+			),
+			'table column by concatenation'     => array(
+				<<<'PHP'
+$sql = 'CREATE TABLE t (' .
+'user_id bigint(20),' .
+'KEY user_id (user_id))';
+PHP
+				,
+				array( 3 ),
+			),
+			'table with ip only'                => array(
+				<<<'PHP'
+$sql = 'CREATE TABLE t ( ip varchar(45), visitor_hash char(32) )';
+PHP
+				,
+				array(),
+			),
+			'exporter added by wrapper'         => array(
+				<<<'PHP'
+update_user_meta( 1, 'email', 'x' );
+$wp->addFilter( 'wp_privacy_personal_data_exporters', 'f' );
+PHP
+				,
+				array(),
+			),
+			'exporter hook in constant'         => array(
+				<<<'PHP'
+update_user_meta( 1, 'email', 'x' );
+const HOOK = 'wp_privacy_personal_data_exporters';
+PHP
+				,
+				array(),
+			),
+			'profile data filter'               => array(
+				<<<'PHP'
+update_user_meta( 1, 'email', 'x' );
+add_filter( 'wp_privacy_additional_user_profile_data', 'f' );
+PHP
+				,
+				array(),
+			),
+		);
+	}
+
+	public function test_tests_and_bundled_libraries_are_skipped() {
+		$code  = "<?php\nupdate_user_meta( 1, 'email', 'x' );";
+		$files = array(
+			'load.php'                            => '<?php',
+			'tests/bootstrap.php'                 => $code,
+			'libs/action-scheduler/scheduler.php' => $code,
+			'freemius/start.php'                  => $code,
+		);
+
+		$this->assertSame( array(), $this->get_warning_lines( $files ) );
+	}
+
+	private function get_warning_lines( array $files ) {
+		$dir = get_temp_dir() . 'pcp-pde-' . wp_generate_password( 12, false ) . '/';
+
+		foreach ( $files as $path => $code ) {
+			wp_mkdir_p( dirname( $dir . $path ) );
+			file_put_contents( $dir . $path, $code );
+		}
+
+		$check_result = new Check_Result( new Check_Context( $dir . 'load.php' ) );
+		( new Personal_Data_Exporter_Check() )->run( $check_result );
+
+		$lines = array();
+		foreach ( $check_result->get_warnings() as $file_warnings ) {
+			$lines = array_merge( $lines, array_keys( $file_warnings ) );
+		}
+		sort( $lines );
+
+		return $lines;
 	}
 }
