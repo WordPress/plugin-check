@@ -15,7 +15,7 @@ Long notice message here. This is a sample text used as a placeholder in design,
 
 = 1.0.2 =
 
-Short enough notice. It's under the limit, but it's got apostrophes and accents like café, naïve and résumé, so it's longer in bytes. Don't worry, it's fine. Don't worry, it's fine. Don't worry, it's fine. Don't worry, it's fine. Don't worry, it's fine. Don't worry, it's fine. Don't worry,
+Short enough notice. It's under the limit, but it's got apostrophes and accents like café, naïve, résumé, crème brûlée, jalapeño, piñata, façade, déjà vu and São Paulo, so it's longer in bytes than in characters. Don't worry, it's fine. Don't worry, it's fine. Don't worry, it's fine. Don't worry,
 
 = 1.0.1 =
 
