@@ -77,6 +77,17 @@ excludes a directory; all other entries exclude files. Entries may include `*` a
 `.pcpignore` file. This option is disabled by default and is intended for local and CI scans.
 WordPress.org scans must not use this option.
 
+[--include-files=<files>]
+: Specific files to include in checks (comma-separated). Mutually exclusive with --exclude-files.
+When specified, only the listed files will be checked.
+
+[--include-directories=<directories>]
+: Specific directories to include in checks (comma-separated, recursive). Mutually exclusive with --exclude-directories.
+When specified, only files within the listed directories will be checked.
+
+[--use-config]
+: Load `.plugin-check.json` and `.distignore` from the plugin root. Off by default to keep the scanner behavior predictable.
+
 [--severity=<severity>]
 : Severity level.
 
@@ -125,6 +136,10 @@ wp plugin check akismet --ai
 wp plugin check akismet --ai --ai-model=openai::gpt-4o
 wp plugin check wp-content/mu-plugins/my-plugin
 wp plugin check /path/to/build --slug=my-plugin
+wp plugin check akismet --include-files=akismet.php,class.akismet.php
+wp plugin check akismet --include-directories=includes,views
+wp plugin check akismet --exclude-directories=tests,vendor
+wp plugin check akismet --use-config
 ```
 
 # wp plugin list-checks
