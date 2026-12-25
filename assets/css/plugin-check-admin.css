@@ -19,12 +19,14 @@
   table.plugin-check__results-table thead {
     border: none;
     clip: rect(0 0 0 0);
+    clip-path: inset(50%);
     height: 1px;
     margin: -1px;
     overflow: hidden;
     padding: 0;
     position: absolute;
     width: 1px;
+    white-space: nowrap;
   }
 
   table.plugin-check__results-table tr {
@@ -220,4 +222,18 @@
 .plugin-check-namer-confusion-text {
 	color: #646970;
 	font-size: 0.9em;
+}
+
+/** Plugin Check Report Error/Warning Badge **/
+.plugin-check__results-row-type--error span,
+.plugin-check__results-row-type--warning span {
+	background: rgb(235, 163, 163);
+	color: #570000;
+	padding: 4px 8px;
+	border-radius: 2px;
+}
+
+.plugin-check__results-row-type--warning span {
+	background: rgb(248, 221, 167);
+	color: rgb(87, 59, 0);
 }

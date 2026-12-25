@@ -77,7 +77,7 @@ trait AI_Analyzer {
 		return array(
 			'WordPress.Security.EscapeOutput'              => 'ai-review-late-escaping.md',
 			'PluginCheck.CodeAnalysis.EscapeOutput'        => 'ai-review-late-escaping.md',
-			'WordPress.Security.NonceVerification'         => 'ai-review-nonce-verification.md',
+			'PluginCheck.Security.NonceVerification'       => 'ai-review-nonce-verification.md',
 			'WordPress.Security.ValidatedSanitizedInput'   => 'ai-review-sanitization.md',
 			'WordPress.DB.DirectDatabaseQuery'             => 'ai-review-direct-db-queries.md',
 			'WordPress.DB.PreparedSQL'                     => 'ai-review-direct-db-queries.md',
