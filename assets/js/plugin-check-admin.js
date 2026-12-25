@@ -132,6 +132,23 @@
 	checkItButton.addEventListener( 'click', ( e ) => {
 		e.preventDefault();
 
+		const categories = getSelectedValues( categoriesList );
+		const types = getSelectedValues( typesList );
+
+		// Do not run with nothing selected; an empty list would otherwise mean "all".
+		// Check this first, so the results of an earlier run stay in place.
+		const emptyKey = ! categories.length
+			? 'noCategoriesSelected'
+			: ! types.length && 'noTypesSelected';
+		if ( emptyKey ) {
+			const message = defaultString( emptyKey );
+			clientError.innerText = message;
+			clientError.classList.remove( 'is-hidden' );
+			clientError.focus();
+			announce( message );
+			return;
+		}
+
 		resetResults();
 		announce( defaultString( 'checkingPlugin' ) );
 		checkItButton.disabled = true;
@@ -157,8 +174,6 @@
 		}
 
 		const plugin = pluginsList.value;
-		const categories = getSelectedValues( categoriesList );
-		const types = getSelectedValues( typesList );
 		const useAiChecked = useAi && useAi.checked ? 1 : 0;
 		const usePcpignoreChecked =
 			usePcpignore && usePcpignore.checked ? 1 : 0;
