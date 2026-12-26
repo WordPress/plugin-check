@@ -110,6 +110,17 @@ abstract class Abstract_PHP_CodeSniffer_Check implements Static_Check {
 		// Set the check arguments for PHPCS.
 		$_SERVER['argv'] = $this->parse_argv( $args, $defaults );
 
+		/*
+		 * Exclude deprecation notices while PHPCS runs. PHPCS 3.x can emit
+		 * deprecation notices during startup, before its ruleset is loaded.
+		 * They are captured by the output buffer below and break the JSON
+		 * report. Custom error handlers still receive excluded levels, so
+		 * the temporary handler in register_php_codesniffer_error_handler()
+		 * remains necessary.
+		 */
+		$original_error_reporting = error_reporting();
+		error_reporting( $original_error_reporting & ~E_DEPRECATED );
+
 		// Run PHPCS.
 		$php_codesniffer_error_handler = $this->register_php_codesniffer_error_handler();
 		try {
@@ -123,6 +134,7 @@ abstract class Abstract_PHP_CodeSniffer_Check implements Static_Check {
 			throw $e;
 		} finally {
 			$this->restore_php_codesniffer_error_handler( $php_codesniffer_error_handler );
+			error_reporting( $original_error_reporting );
 			// Reset installed_paths.
 			Config::setConfigData( 'installed_paths', $installed_paths, true );
 
@@ -132,6 +144,12 @@ abstract class Abstract_PHP_CodeSniffer_Check implements Static_Check {
 
 		// Parse the reports into data to add to the overall $result.
 		$reports = json_decode( trim( $reports ), true );
+
+		if ( ! is_array( $reports ) || ! isset( $reports['files'] ) ) {
+			throw new Exception(
+				__( 'PHP_CodeSniffer returned an invalid report.', 'plugin-check' )
+			);
+		}
 
 		if ( empty( $reports['files'] ) ) {
 			return;
