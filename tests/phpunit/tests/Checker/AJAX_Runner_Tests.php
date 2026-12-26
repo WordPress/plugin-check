@@ -7,6 +7,7 @@
 
 use WordPress\Plugin_Check\Checker\AJAX_Runner;
 use WordPress\Plugin_Check\Checker\Check_Result;
+use WordPress\Plugin_Check\Checker\Exception\Invalid_Check_Slug_Exception;
 use WordPress\Plugin_Check\Checker\Runtime_Environment_Setup;
 use WordPress\Plugin_Check\Test_Data\Empty_Check;
 use WordPress\Plugin_Check\Test_Data\Error_Check;
@@ -256,5 +257,89 @@ class AJAX_Runner_Tests extends WP_UnitTestCase {
 		$this->cleanups[] = $cleanup;
 
 		$runner->run();
+	}
+
+	public function test_runtime_notice_for_inactive_plugin_and_reset() {
+		add_filter( 'pre_option_active_plugins', '__return_empty_array' );
+		add_filter( 'pre_site_option_active_sitewide_plugins', '__return_empty_array' );
+
+		try {
+			$runner = new AJAX_Runner();
+			$runner->set_plugin( plugin_basename( TESTS_PLUGIN_DIR . '/plugin.php' ) );
+			$runner->set_check_slugs( array() );
+			$runner->set_check_exclude_slugs( array() );
+			$runner->set_experimental_flag( false );
+			$runner->set_categories( array( 'performance' ) );
+
+			$runtime_checks_notice = '';
+			$checks                = $runner->get_checks_to_run( $runtime_checks_notice );
+			$this->assertArrayNotHasKey( 'enqueued_scripts_size', $checks );
+			$this->assertArrayHasKey( 'enqueued_resources', $checks );
+			$this->assertStringContainsString( 'inactive', $runtime_checks_notice );
+
+			$runner->set_categories( array( 'security' ) );
+
+			$checks = $runner->get_checks_to_run( $runtime_checks_notice );
+			$this->assertArrayHasKey( 'late_escaping', $checks );
+			$this->assertSame( '', $runtime_checks_notice );
+		} finally {
+			remove_filter( 'pre_option_active_plugins', '__return_empty_array' );
+			remove_filter( 'pre_site_option_active_sitewide_plugins', '__return_empty_array' );
+		}
+	}
+
+	public function test_runtime_notice_for_explicit_unavailable_check() {
+		add_filter( 'pre_option_active_plugins', '__return_empty_array' );
+		add_filter( 'pre_site_option_active_sitewide_plugins', '__return_empty_array' );
+
+		try {
+			$runner = new AJAX_Runner();
+			$runner->set_plugin( plugin_basename( TESTS_PLUGIN_DIR . '/plugin.php' ) );
+			$runner->set_check_slugs( array( 'enqueued_scripts_size' ) );
+			$runner->set_check_exclude_slugs( array() );
+			$runner->set_experimental_flag( false );
+			$runner->set_categories( array() );
+
+			$this->expectException( Invalid_Check_Slug_Exception::class );
+			$this->expectExceptionMessage( 'inactive' );
+			$runner->get_checks_to_run();
+		} finally {
+			remove_filter( 'pre_option_active_plugins', '__return_empty_array' );
+			remove_filter( 'pre_site_option_active_sitewide_plugins', '__return_empty_array' );
+		}
+	}
+
+	public function test_runtime_notice_respects_excluded_checks() {
+		$filter = static function () {
+			return array(
+				'empty_check'   => new Empty_Check(),
+				'runtime_check' => new Runtime_Check(),
+			);
+		};
+
+		add_filter( 'wp_plugin_check_checks', $filter );
+		add_filter( 'pre_option_active_plugins', '__return_empty_array' );
+		add_filter( 'pre_site_option_active_sitewide_plugins', '__return_empty_array' );
+
+		try {
+			$runner = new AJAX_Runner();
+			$runner->set_plugin( plugin_basename( TESTS_PLUGIN_DIR . '/plugin.php' ) );
+			$runner->set_check_slugs( array() );
+			$runner->set_experimental_flag( false );
+			$runner->set_categories( array( 'general' ) );
+
+			$runner->set_check_exclude_slugs( array() );
+			$runtime_checks_notice = '';
+			$this->assertSame( array( 'empty_check' ), array_keys( $runner->get_checks_to_run( $runtime_checks_notice ) ) );
+			$this->assertStringContainsString( 'inactive', $runtime_checks_notice );
+
+			$runner->set_check_exclude_slugs( array( 'runtime_check' ) );
+			$this->assertSame( array( 'empty_check' ), array_keys( $runner->get_checks_to_run( $runtime_checks_notice ) ) );
+			$this->assertSame( '', $runtime_checks_notice );
+		} finally {
+			remove_filter( 'wp_plugin_check_checks', $filter );
+			remove_filter( 'pre_option_active_plugins', '__return_empty_array' );
+			remove_filter( 'pre_site_option_active_sitewide_plugins', '__return_empty_array' );
+		}
 	}
 }

@@ -429,10 +429,11 @@ abstract class Abstract_Check_Runner implements Check_Runner {
 	 *
 	 * @since 1.0.0
 	 *
+	 * @param string $runtime_checks_notice Optional. Receives the reason selected runtime checks were omitted.
 	 * @return Check_Result An object containing all check results.
 	 */
-	final public function run() {
-		$checks       = $this->get_checks_to_run();
+	final public function run( string &$runtime_checks_notice = '' ) {
+		$checks       = $this->get_checks_to_run( $runtime_checks_notice );
 		$preparations = $this->get_shared_preparations( $checks );
 		$cleanups     = array();
 
@@ -529,16 +530,19 @@ abstract class Abstract_Check_Runner implements Check_Runner {
 	 *
 	 * @since 1.0.0
 	 *
+	 * @param string $runtime_checks_notice Optional. Receives the reason selected runtime checks were omitted.
 	 * @return array An array map of check slugs to Check instances.
 	 *
-	 * @throws Exception Thrown when invalid flag is passed, or Check slug does not exist.
+	 * @throws Invalid_Check_Slug_Exception Thrown when a requested check slug is unavailable.
 	 */
-	final public function get_checks_to_run() {
-		$check_slugs = $this->get_check_slugs();
-		$check_flags = Check_Repository::TYPE_STATIC;
+	final public function get_checks_to_run( string &$runtime_checks_notice = '' ) {
+		$check_slugs           = $this->get_check_slugs();
+		$check_flags           = Check_Repository::TYPE_STATIC;
+		$runtime_checks_notice = '';
 
-		// Check if conditions are met in order to perform Runtime Checks.
-		if ( $this->allow_runtime_checks() ) {
+		// Check if conditions are met in order to perform runtime checks.
+		$allow_runtime_checks = $this->allow_runtime_checks();
+		if ( $allow_runtime_checks ) {
 			$check_flags = Check_Repository::TYPE_ALL;
 		}
 
@@ -548,19 +552,58 @@ abstract class Abstract_Check_Runner implements Check_Runner {
 		}
 
 		$excluded_checks = $this->get_check_exclude_slugs();
+		$categories      = $this->get_categories();
 
-		$collection = $this->check_repository->get_checks( $check_flags )
-			->require( $check_slugs ) // Ensures all of the given slugs are valid.
-			->include( $check_slugs ) // Ensures only the checks with the given slugs are included.
-			->exclude( $excluded_checks ); // Exclude provided checks from list.
+		if ( ! $allow_runtime_checks ) {
+			$runtime_flags  = Check_Repository::TYPE_RUNTIME | ( $check_flags & Check_Repository::INCLUDE_EXPERIMENTAL );
+			$runtime_checks = $this->check_repository->get_checks( $runtime_flags )
+				->include( $check_slugs )
+				->exclude( $excluded_checks );
 
-		// Filters the checks by specific categories.
-		$categories = $this->get_categories();
+			if ( $categories ) {
+				$runtime_checks = Check_Categories::filter_checks_by_categories( $runtime_checks, $categories );
+			}
+
+			if ( $runtime_checks->count() ) {
+				$runtime_checks_notice = $this->get_runtime_checks_unavailable_notice();
+			}
+		}
+
+		// Preserve validation of explicitly requested checks, with context if runtime checks are unavailable.
+		try {
+			$collection = $this->check_repository->get_checks( $check_flags )
+				->require( $check_slugs )
+				->include( $check_slugs )
+				->exclude( $excluded_checks );
+		} catch ( Invalid_Check_Slug_Exception $error ) {
+			if ( '' !== $runtime_checks_notice ) {
+				throw new Invalid_Check_Slug_Exception( $error->getMessage() . ' ' . $runtime_checks_notice );
+			}
+
+			throw $error;
+		}
+
+		// Filter the checks by specific categories.
 		if ( $categories ) {
 			$collection = Check_Categories::filter_checks_by_categories( $collection, $categories );
 		}
 
 		return $collection->to_map();
+	}
+
+	/**
+	 * Describes why the selected runtime checks cannot be performed.
+	 *
+	 * @return string Translatable notice.
+	 */
+	protected function get_runtime_checks_unavailable_notice(): string {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+
+		if ( ! is_plugin_active( $this->get_plugin_basename() ) ) {
+			return __( 'Runtime checks cannot run because the selected plugin is inactive. Activate the plugin on a test site to run these checks.', 'plugin-check' );
+		}
+
+		return __( 'Runtime checks cannot run because the runtime environment is unavailable. Check the object-cache drop-in, filesystem access and custom user table configuration on a test site.', 'plugin-check' );
 	}
 
 	/**

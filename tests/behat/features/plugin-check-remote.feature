@@ -33,8 +33,13 @@ Feature: Test that the WP-CLI plugin check command works with remote ZIP url.
     And STDOUT should be empty
 
   Scenario: Test with valid ZIP
-    When I run the WP-CLI command `plugin check https://github.com/WordPress/plugin-check/raw/trunk/tests/behat/testdata/foo-bar-wp.zip --fields=code,type --format=csv`
-    Then STDOUT should contain:
+    When I try the WP-CLI command `plugin check https://github.com/WordPress/plugin-check/raw/trunk/tests/behat/testdata/foo-bar-wp.zip --fields=code,type --format=csv`
+    Then the return code should be 0
+    And STDERR should be:
+      """
+      Warning: Runtime checks cannot run because the selected plugin is inactive. Activate the plugin on a test site to run these checks.
+      """
+    And STDOUT should contain:
       """
       WordPress.WP.AlternativeFunctions.rand_mt_rand,ERROR
       """
@@ -50,15 +55,19 @@ Feature: Test that the WP-CLI plugin check command works with remote ZIP url.
       """
       hello.php
       """
-    And STDERR should be empty
 
   Scenario: Test with valid ZIP and extra wporgapi parameter
     When I run `wp eval 'echo get_temp_dir();'`
     Then STDOUT should not be empty
     And save STDOUT as {TEMP_DIR}
 
-    When I run the WP-CLI command `plugin check https://github.com/WordPress/plugin-check/raw/trunk/tests/behat/testdata/foo-bar-wp.zip#wporgapi:https://raw.githubusercontent.com/WordPress/plugin-check/trunk/tests/behat/testdata/user-detail.json --fields=code,type --format=csv`
-    Then STDOUT should contain:
+    When I try the WP-CLI command `plugin check https://github.com/WordPress/plugin-check/raw/trunk/tests/behat/testdata/foo-bar-wp.zip#wporgapi:https://raw.githubusercontent.com/WordPress/plugin-check/trunk/tests/behat/testdata/user-detail.json --fields=code,type --format=csv`
+    Then the return code should be 0
+    And STDERR should be:
+      """
+      Warning: Runtime checks cannot run because the selected plugin is inactive. Activate the plugin on a test site to run these checks.
+      """
+    And STDOUT should contain:
       """
       WordPress.WP.AlternativeFunctions.rand_mt_rand,ERROR
       """
@@ -74,7 +83,6 @@ Feature: Test that the WP-CLI plugin check command works with remote ZIP url.
       """
       hello.php
       """
-    And STDERR should be empty
     And the {TEMP_DIR}/plugin-check/plugin-info.json file should exist
     And the {TEMP_DIR}/plugin-check/plugin-info.json file should be:
       """
