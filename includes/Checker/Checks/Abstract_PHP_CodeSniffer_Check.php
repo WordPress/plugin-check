@@ -112,6 +112,11 @@ abstract class Abstract_PHP_CodeSniffer_Check implements Static_Check {
 
 		// Run PHPCS.
 		$php_codesniffer_error_handler = $this->register_php_codesniffer_error_handler();
+
+		// Exclude deprecations, because a notice printed in front of the JSON report makes the report unreadable.
+		$original_error_reporting = error_reporting();
+		error_reporting( $original_error_reporting & ~E_DEPRECATED );
+
 		try {
 			ob_start();
 			$this->run_php_codesniffer();
@@ -122,6 +127,7 @@ abstract class Abstract_PHP_CodeSniffer_Check implements Static_Check {
 			}
 			throw $e;
 		} finally {
+			error_reporting( $original_error_reporting );
 			$this->restore_php_codesniffer_error_handler( $php_codesniffer_error_handler );
 			// Reset installed_paths.
 			Config::setConfigData( 'installed_paths', $installed_paths, true );
