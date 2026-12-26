@@ -7,8 +7,10 @@
 	<!--
 	Prevent errors caused by WordPress Coding Standards not supporting PHP 8.0+.
 	See https://github.com/WordPress/WordPress-Coding-Standards/issues/2035
+
+	The value must be a number, because ini_set() does not evaluate constants. 24575 is E_ALL & ~E_DEPRECATED.
 	-->
-	<ini name="error_reporting" value="E_ALL &#38; ~E_DEPRECATED" />
+	<ini name="error_reporting" value="24575" />
 
 	<arg name="report" value="code"/>
 	<arg value="s"/>
