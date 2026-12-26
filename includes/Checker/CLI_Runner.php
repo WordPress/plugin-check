@@ -246,4 +246,23 @@ class CLI_Runner extends Abstract_Check_Runner {
 
 		return parent::allow_runtime_checks();
 	}
+
+	/**
+	 * Describes an unavailable runtime environment for the CLI invocation.
+	 *
+	 * @return string Translatable notice.
+	 */
+	protected function get_runtime_checks_unavailable_notice(): string {
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+
+		if ( ! $this->initialized_early && is_plugin_active( $this->get_plugin_basename() ) ) {
+			return sprintf(
+				/* translators: %s: WP-CLI argument for loading Plugin Check before WordPress. */
+				__( 'Runtime checks cannot run in this WP-CLI invocation. Load Plugin Check before WordPress with %s on a test site.', 'plugin-check' ),
+				'--require=./wp-content/plugins/plugin-check/cli.php'
+			);
+		}
+
+		return parent::get_runtime_checks_unavailable_notice();
+	}
 }

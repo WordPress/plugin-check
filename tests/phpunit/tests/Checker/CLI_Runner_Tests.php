@@ -262,4 +262,19 @@ class CLI_Runner_Tests extends WP_UnitTestCase {
 
 		$runner->run();
 	}
+
+	public function test_runtime_notice_for_late_initialized_cli() {
+		$runner = new CLI_Runner();
+		$runner->set_plugin( plugin_basename( TESTS_PLUGIN_DIR . '/plugin.php' ) );
+		$runner->set_check_slugs( array() );
+		$runner->set_check_exclude_slugs( array() );
+		$runner->set_experimental_flag( false );
+		$runner->set_categories( array( 'performance' ) );
+
+		$runtime_checks_notice = '';
+		$checks                = $runner->get_checks_to_run( $runtime_checks_notice );
+		$this->assertArrayNotHasKey( 'enqueued_scripts_size', $checks );
+		$this->assertArrayHasKey( 'enqueued_resources', $checks );
+		$this->assertStringContainsString( '--require=', $runtime_checks_notice );
+	}
 }
