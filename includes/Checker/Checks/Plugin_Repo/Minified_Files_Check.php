@@ -13,7 +13,7 @@ use WordPress\Plugin_Check\Checker\Checks\Abstract_PHP_CodeSniffer_Check;
 use WordPress\Plugin_Check\Traits\Stable_Check;
 
 /**
- * Check for detecting minified PHP files via Internal.Tokenizer.Exception.
+ * Check for detecting minified PHP files via PluginCheck.CodeAnalysis.MinifiedFile.
  *
  * @since 1.7.0
  */
@@ -46,7 +46,7 @@ class Minified_Files_Check extends Abstract_PHP_CodeSniffer_Check {
 		return array(
 			'extensions' => 'php',
 			'standard'   => 'PluginCheck',
-			'sniffs'     => 'Internal.Tokenizer.Exception',
+			'sniffs'     => 'PluginCheck.CodeAnalysis.MinifiedFile',
 		);
 	}
 
