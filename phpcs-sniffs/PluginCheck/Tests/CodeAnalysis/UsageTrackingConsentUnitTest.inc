@@ -21,7 +21,7 @@ get_network_option( 1, 'my_plugin_allow_tracking' );
 // Options for something else.
 get_option( 'my_plugin_order_tracking', 'yes' );
 get_option( 'my_plugin_analytics', 'yes' );
-get_option( 'my_plugin_newsletter_optin', 'yes' );
+get_option( 'my_plugin_newsletter_opt_in', 'yes' );
 get_option( 'my_plugin_disable_telemetry', 'yes' );
 get_option( 'my_plugin_usage_tracking_notice', 'yes' );
 get_option( 'my_plugin_tracking_opt_out', 'yes' );
@@ -32,7 +32,7 @@ My_Plugin::get_option( 'my_plugin_allow_tracking', 'yes' );
 echo '<input type="checkbox" name="my_plugin_allow_tracking" value="1" checked>'; // Warning.
 echo "<input type=\"checkbox\" name=\"my_plugin_settings[usage_tracking]\" checked=\"checked\" />"; // Warning.
 echo '<p>Text</p>
-	<input checked type="checkbox" id="my-plugin-optin-diagnostic">'; // Warning.
+	<input checked type="checkbox" id="my-plugin-opt-in-diagnostic">'; // Warning.
 echo '<input type="checkbox" name="my_plugin_allow_tracking" value="1">';
 echo '<input type="checkbox" name="my_plugin_allow_tracking" data-checked="1" class="checked">';
 echo '<input type="radio" name="my_plugin_allow_tracking" value="0" checked>';
