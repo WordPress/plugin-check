@@ -7,7 +7,7 @@ get_site_option( "my-plugin-usage-tracking", 1 ); // Warning.
 get_option( 'my_plugin_usagetracking', 1 ); // Warning.
 get_network_option( null, 'myPluginUsageData', 'on' ); // Warning.
 get_option( default_value: '1', option: 'my_plugin_share_usage' ); // Warning.
-get_option( $prefix . '_tracking_optin', TRUE ); // Warning.
+get_option( $prefix . '_tracking_opt_in', TRUE ); // Warning.
 get_option( MY_PLUGIN_ANONYMOUS_DATA_OPTION, 'enabled' ); // Warning.
 checked( get_option( 'my_plugin_allow_tracking', 'yes' ), 'yes' ); // Warning.
 
