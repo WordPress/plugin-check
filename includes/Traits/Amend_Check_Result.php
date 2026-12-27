@@ -35,12 +35,20 @@ trait Amend_Check_Result {
 	 */
 	protected function add_result_message_for_file( Check_Result $result, $error, $message, $code, $file, $line = 0, $column = 0, string $docs = '', $severity = 5 ) {
 
+		// The main file path may be unresolved, while other files are reported by their resolved path.
+		foreach ( array( $result->plugin()->path(), plugin_dir_path( $result->plugin()->main_file() ) ) as $base_path ) {
+			if ( 0 === strpos( $file, $base_path ) ) {
+				$file = substr( $file, strlen( $base_path ) );
+				break;
+			}
+		}
+
 		$result->add_message(
 			(bool) $error,
 			$message,
 			array(
 				'code'     => $code,
-				'file'     => str_replace( $result->plugin()->path(), '', $file ),
+				'file'     => $file,
 				'line'     => $line,
 				'column'   => $column,
 				'link'     => $this->get_file_editor_url( $result, $file, $line ),

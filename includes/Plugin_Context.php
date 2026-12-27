@@ -157,10 +157,26 @@ class Plugin_Context {
 	 */
 	public function path( $relative_path = '/' ) {
 		if ( is_dir( $this->main_file ) ) {
-			return trailingslashit( $this->main_file ) . ltrim( $relative_path, '/' );
+			$base = trailingslashit( $this->main_file );
 		} else {
-			return plugin_dir_path( $this->main_file ) . ltrim( $relative_path, '/' );
+			$base = plugin_dir_path( $this->main_file );
 		}
+
+		return $this->resolve_directory( $base ) . ltrim( $relative_path, '/' );
+	}
+
+	/**
+	 * Resolves symlinks and relative segments in a directory path.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param string $directory Directory path.
+	 * @return string Resolved path with a trailing slash, or the given path if it does not exist.
+	 */
+	private function resolve_directory( $directory ) {
+		$real_directory = realpath( $directory );
+
+		return trailingslashit( false !== $real_directory ? wp_normalize_path( $real_directory ) : $directory );
 	}
 
 	/**
@@ -186,7 +202,7 @@ class Plugin_Context {
 		$path = $this->path();
 
 		// Return the plugin path and basename if the path matches the plugin directory.
-		if ( WP_PLUGIN_DIR . '/' === $path ) {
+		if ( $this->resolve_directory( WP_PLUGIN_DIR ) === $path ) {
 			return $path . $this->basename();
 		}
 

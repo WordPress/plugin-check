@@ -188,6 +188,21 @@ class Amend_Check_Result_Tests extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests that symlinked and resolved paths of the same file are grouped under one relative path.
+	 */
+	public function test_add_result_message_for_file_strips_symlinked_and_resolved_paths() {
+		$this->require_fixture_symlink();
+
+		$main_file = $this->fixture_symlink . '/load.php';
+		$result    = new Check_Result( new Check_Context( $main_file ) );
+
+		$this->add_result_error_for_file( $result, 'Symlinked path', 'symlinked_path', $main_file );
+		$this->add_result_error_for_file( $result, 'Resolved path', 'resolved_path', realpath( $main_file ) );
+
+		$this->assertSame( array( 'load.php' ), array_keys( $result->get_errors() ) );
+	}
+
+	/**
 	 * Tests that add_result_message_for_file preserves relative paths when plugin path is not present.
 	 */
 	public function test_add_result_message_for_file_with_relative_path() {
