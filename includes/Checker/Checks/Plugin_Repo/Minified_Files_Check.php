@@ -60,7 +60,7 @@ class Minified_Files_Check extends Abstract_PHP_CodeSniffer_Check {
 	 * @return string Description.
 	 */
 	public function get_description(): string {
-		return __( 'Detects minified PHP files and tokenization errors.', 'plugin-check' );
+		return __( 'Detects minified PHP files.', 'plugin-check' );
 	}
 
 	/**

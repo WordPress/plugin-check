@@ -17,7 +17,7 @@ use WordPressCS\WordPress\Sniff;
 final class MinifiedFileSniff extends Sniff {
 
 	/**
-	 * Number of statements and code blocks on a single line from which a file is considered minified.
+	 * Number of consecutive statements and code blocks on a single line from which a file is considered minified.
 	 *
 	 * @since 2.3.0
 	 *
@@ -54,6 +54,12 @@ final class MinifiedFileSniff extends Sniff {
 		$count = 0;
 
 		for ( $i = $stackPtr; $i < $this->phpcsFile->numTokens; $i++ ) {
+			// Only count consecutive code, so that short PHP tags between HTML on one line are allowed.
+			if ( T_CLOSE_TAG === $this->tokens[ $i ]['code'] ) {
+				$count = 0;
+				continue;
+			}
+
 			if ( T_SEMICOLON !== $this->tokens[ $i ]['code'] && T_OPEN_CURLY_BRACKET !== $this->tokens[ $i ]['code'] ) {
 				continue;
 			}
@@ -66,7 +72,7 @@ final class MinifiedFileSniff extends Sniff {
 			++$count;
 
 			if ( $count >= self::LIMIT_PER_LINE ) {
-				$error = 'File appears to be minified. The non-minified source file must be included in the plugin.';
+				$error = 'File appears to be minified. Replace it with its readable source file.';
 				$this->phpcsFile->addError( $error, $i, 'Found' );
 				break;
 			}
