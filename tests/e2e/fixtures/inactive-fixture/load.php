@@ -11,7 +11,11 @@
  * @package inactive-fixture
  */
 
-// I am bad (marker for the existing Behat add-on fixture).
+/**
+ * I am bad (marker for the existing Behat add-on fixture).
+ *
+ * @param mixed $value Deliberately unescaped test value.
+ */
 function pcp_inactive_fixture_unescaped( $value ) {
 	echo $value; // Deliberate static finding; never called.
 }

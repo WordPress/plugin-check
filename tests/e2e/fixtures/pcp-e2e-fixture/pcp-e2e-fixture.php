@@ -11,7 +11,11 @@
  * @package plugin-check
  */
 
-// I am bad (marker for the existing Behat add-on fixture).
+/**
+ * I am bad (marker for the existing Behat add-on fixture).
+ *
+ * @param mixed $value Deliberately unescaped test value.
+ */
 function pcp_e2e_fixture_unescaped( $value ) {
 	echo $value; // Deliberate late-escaping finding; never called.
 }
