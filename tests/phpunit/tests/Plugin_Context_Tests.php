@@ -34,7 +34,7 @@ class Plugin_Context_Tests extends WP_UnitTestCase {
 	}
 
 	public function test_path_with_parameter() {
-		$this->assertSame( WP_PLUGIN_DIR . '/' . $this->plugin_name . '/test-content/themes', $this->plugin_context->path( '/test-content/themes' ) );
+		$this->assertSame( WP_PLUGIN_DIR . '/' . $this->plugin_name . '/another/folder', $this->plugin_context->path( '/another/folder' ) );
 	}
 
 	public function test_path_with_nonexistent_relative_path() {
@@ -65,7 +65,7 @@ class Plugin_Context_Tests extends WP_UnitTestCase {
 	}
 
 	public function test_url_with_parameter() {
-		$this->assertSame( WP_PLUGIN_URL . '/' . $this->plugin_name . '/assets/js/plugin-check-admin.js', $this->plugin_context->url( '/assets/js/plugin-check-admin.js' ) );
+		$this->assertSame( WP_PLUGIN_URL . '/' . $this->plugin_name . '/folder/file.css', $this->plugin_context->url( '/folder/file.css' ) );
 	}
 
 	public function test_location() {
