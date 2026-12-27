@@ -15,10 +15,3 @@
 function pcp_e2e_fixture_unescaped( $value ) {
 	echo $value; // Deliberate late-escaping finding; never called.
 }
-
-add_action(
-	'wp_enqueue_scripts',
-	static function () {
-		wp_enqueue_script( 'pcp-e2e-fixture', plugins_url( 'fixture.js', __FILE__ ), array(), '1.0.0', false );
-	}
-);

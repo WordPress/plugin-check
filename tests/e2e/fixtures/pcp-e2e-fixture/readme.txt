@@ -1,5 +1,4 @@
 === PCP Admin E2E Fixture ===
-Contributors: wordpressdotorg
 Requires at least: 6.3
 Tested up to: 7.2
 Requires PHP: 7.4

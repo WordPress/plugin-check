@@ -54,14 +54,13 @@ function formRecord( form, status, data ) {
 	const action = form.get( 'action' );
 	const item = {
 		action, status, success: data?.success === true,
-		responseShape: data === null ? "null" : typeof data,
-		primitiveResponse: typeof data === "number" || typeof data === "boolean" ? data : undefined,
+		responseShape: data === null ? 'null' : typeof data,
+		primitiveResponse: typeof data === 'number' || typeof data === 'boolean' ? data : undefined,
 		noncePresent: Boolean( form.get( 'nonce' ) ),
 		plugin: form.get( 'plugin' ), checks: form.getAll( 'checks[]' ),
 		categories: form.getAll( 'categories[]' ), types: form.getAll( 'types[]' ),
 		options: Object.fromEntries( Object.keys( opts ).map( ( key ) => [ key, form.get( key ) ] ) ),
-		message: data?.data?.message,
-		errorDetails: Array.isArray( data?.data ) ? data.data.map( ( entry ) => ( { code: entry.code, message: entry.message } ) ) : undefined,
+		errorDetails: Array.isArray( data?.data ) ? data.data.map( ( entry ) => ( { code: entry.code } ) ) : undefined,
 		scheduled: data?.data?.checks,
 		responseKeys: data?.data && Object.keys( data.data ),
 	};
@@ -80,13 +79,18 @@ async function main() {
 	await page.route( '**/*', ( route ) => new URL( route.request().url() ).origin === base.origin ? route.continue() : route.abort() );
 	page.setDefaultTimeout( 30000 );
 	try {
-		await page.goto( new URL( '/wp-login.php', base ).href );
-		await page.locator( '#user_login' ).fill( process.env.PCP_WP_USER );
-		await page.locator( '#user_pass' ).fill( process.env.PCP_WP_PASSWORD );
-		await Promise.all( [
-			page.waitForURL( ( url ) => url.origin === base.origin && url.pathname.includes( '/wp-admin/' ) ),
-			page.locator( '#wp-submit' ).click(),
-		] );
+		try {
+			await page.goto( new URL( '/wp-login.php', base ).href );
+			await page.locator( '#user_login' ).fill( process.env.PCP_WP_USER );
+			await page.locator( '#user_pass' ).fill( process.env.PCP_WP_PASSWORD );
+			await Promise.all( [
+				page.waitForURL( ( url ) => url.origin === base.origin && url.pathname.includes( '/wp-admin/' ) ),
+				page.locator( '#wp-submit' ).click(),
+			] );
+		} catch {
+			// Do not include Playwright's credential-entry call log in the report.
+			throw new Error( 'Could not sign in to the disposable WordPress site.' );
+		}
 		const admin = new URL( '/wp-admin/tools.php?page=plugin-check', base ).href;
 		await page.goto( admin );
 		const select = page.locator( '#plugin-check__plugins-dropdown' );
@@ -121,14 +125,12 @@ async function main() {
 			} );
 			let data;
 			let parseFailure;
-			try { data = await response.json(); } catch {
+			try {
+				data = await response.json();
+			} catch {
+				// Malformed responses must not satisfy even negative test assertions.
 				const body = await response.text();
-				const i = body.lastIndexOf( '{"success":false' );
-				if ( i >= 0 ) {
-					try { data = JSON.parse( body.slice( i ) ); } catch {}
-				}
-				parseFailure = { length: body.length, containsHtml: /<[^>]+>/.test( body ), containsJsonError: i >= 0,
-					knownMessages: [ 'Error establishing a database connection', 'Internal Server Error', 'There has been a critical error on this website', 'Fatal error', 'database is locked', 'WordPress database error', 'No such table', 'Error selecting database' ].filter( ( message ) => body.toLowerCase().includes( message.toLowerCase() ) ) };
+				parseFailure = { length: body.length, containsHtml: /<[^>]+>/.test( body ) };
 			}
 			const record = formRecord( form, response.status(), data );
 			if ( parseFailure ) record.parseFailure = parseFailure;
@@ -140,7 +142,6 @@ async function main() {
 			return r;
 		}
 		async function runCase( name, fn ) {
-			if ( process.env.PCP_E2E_CASE && ! name.includes( process.env.PCP_E2E_CASE ) ) return;
 			const item = { name, pass: false, evidence: [] };
 			report.cases.push( item );
 			try {
@@ -160,7 +161,7 @@ async function main() {
 			if ( reload ) await page.goto( admin );
 			await select.selectOption( plugin );
 			for ( const box of await categoryBoxes.all() ) {
-				await box.setChecked( categories === 'all' || categories.includes( await box.getAttribute( 'value' ) ) );
+				await box.setChecked( categories.includes( await box.getAttribute( 'value' ) ) );
 			}
 			for ( const box of await page.locator( 'input[name=types]' ).all() ) await box.check();
 			for ( const option of Object.keys( opts ) ) {
@@ -188,6 +189,8 @@ async function main() {
 			save();
 			assert.ok( forms.length >= 4, 'Discovery/setup/scan/cleanup expected.' );
 			forms.forEach( requireSuccess );
+			assert.ok( forms.slice( 0, -1 ).every( ( r ) => r.plugin === plugin ), 'Checks must target the selected plugin.' );
+			assert.deepEqual( forms[ 0 ].categories.slice().sort(), categories.slice().sort() );
 			assert.deepEqual( [ forms[ 0 ].action, forms[ 1 ].action, forms.at( -1 ).action ], [ actions.get, actions.setup, actions.cleanup ] );
 			const scheduled = forms[ 0 ].scheduled;
 			assert.ok( scheduled?.length && new Set( scheduled ).size === scheduled.length );
@@ -260,7 +263,7 @@ async function main() {
 	}
 	report.passed = report.cases.filter( ( x ) => x.pass ).length;
 	report.failed = report.cases.length - report.passed;
-	assert.ok( report.cases.length > 0, 'No E2E cases matched.' );
+	assert.equal( report.cases.length, 7, 'All seven E2E cases must execute.' );
 	save();
 	if ( report.failed ) process.exitCode = 1;
 }
