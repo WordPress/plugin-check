@@ -7,7 +7,11 @@ Runs plugin check.
 ## OPTIONS
 ```
 <plugin>
-: The plugin to check. Plugin name.
+: The plugin to check. Accepts an installed plugin slug or basename (e.g. `akismet` or
+`akismet/akismet.php`), a path to a plugin directory, or a URL to a plugin ZIP file.
+A directory path lets you check plugins outside `wp-content/plugins`, such as a must-use
+plugin in its own directory. The directory must contain a top-level PHP file with a
+`Plugin Name` header. Single-file must-use plugins need to be moved into a directory first.
 
 [--checks=<checks>]
 : Only runs checks provided as an argument in comma-separated values, e.g. i18n_usage, late_escaping. Otherwise runs all checks.
@@ -38,7 +42,7 @@ options:
   - strict-ctrf
 ---
 
-[--categories]
+[--categories=<categories>]
 : Limit displayed results to include only specific categories Checks.
 
 [--fields=<fields>]
@@ -64,6 +68,15 @@ missing_composer_json_file; use `--ignore-codes` for specific result codes.
 This only excludes files from file-based scans. It does not suppress plugin-level findings such as
 missing_composer_json_file; use `--ignore-codes` for specific result codes.
 
+[--use-pcpignore]
+: Apply custom file and directory exclusions from a `.pcpignore` file in the plugin root.
+Each non-empty, non-comment line is a path anchored to that root (not matched at any depth), so `docs/`
+only excludes a top-level `docs` directory, not a `docs` directory nested elsewhere. A trailing slash
+excludes a directory; all other entries exclude files. Entries may include `*` and `?` wildcards, e.g.
+`*.map`. Single-file plugins are not supported, since they have no dedicated plugin directory to hold a
+`.pcpignore` file. This option is disabled by default and is intended for local and CI scans.
+WordPress.org scans must not use this option.
+
 [--severity=<severity>]
 : Severity level.
 
@@ -80,7 +93,8 @@ missing_composer_json_file; use `--ignore-codes` for specific result codes.
 : Include warnings with lower severity than the threshold as other type.
 
 [--slug=<slug>]
-: Slug to override the default.
+: Slug to override the default. When a directory path is given, the default is the directory
+name. When a ZIP URL is given, the default is the file name without `.zip`.
 
 [--mode=<mode>]
 : Mode to run the checks in. Options are 'new' (default) or 'update'.
@@ -106,8 +120,11 @@ wp plugin check akismet --ignore-codes=missing_composer_json_file
 wp plugin check akismet --format=json
 wp plugin check akismet --format=ctrf
 wp plugin check akismet --mode=update
+wp plugin check akismet --use-pcpignore
 wp plugin check akismet --ai
 wp plugin check akismet --ai --ai-model=openai::gpt-4o
+wp plugin check wp-content/mu-plugins/my-plugin
+wp plugin check /path/to/build --slug=my-plugin
 ```
 
 # wp plugin list-checks
@@ -129,7 +146,7 @@ options:
   - json
 ---
 
-[--categories]
+[--categories=<categories>]
 : Limit displayed results to include only specific categories.
 
 [--include-experimental]

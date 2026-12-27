@@ -181,7 +181,13 @@ class Plugin_Request_Utility {
 		 */
 		$directories_to_ignore = (array) apply_filters( 'wp_plugin_check_ignore_directories', $default_ignore_directories );
 
-		return $directories_to_ignore;
+		// Drop trailing slashes so that `build/` matches like `build`, as in `.pcpignore`.
+		return array_map(
+			static function ( $directory ) {
+				return is_string( $directory ) ? rtrim( $directory, '/' ) : $directory;
+			},
+			$directories_to_ignore
+		);
 	}
 
 	/**
