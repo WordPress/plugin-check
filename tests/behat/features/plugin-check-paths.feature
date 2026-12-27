@@ -96,3 +96,32 @@ Feature: Test that file paths are reported relative to the plugin.
       """
       /foo-bar-wp.php
       """
+
+  Scenario: Check a plugin directory given as a relative path
+    Given a foo-bar-wp/foo-bar-wp.php file:
+      """
+      <?php
+      /**
+       * Plugin Name: Foo Bar WP
+       * Plugin URI: https://foo-bar.com
+       * Description: Custom plugin.
+       * Version: 0.1.0
+       * License: GPL-2.0+
+       */
+
+      echo mt_rand( 10, 100 );
+      """
+
+    When I run the WP-CLI command `plugin check ./foo-bar-wp --fields=code,type --format=csv`
+    Then STDOUT should contain:
+      """
+      FILE: foo-bar-wp.php
+      """
+    And STDOUT should contain:
+      """
+      WordPress.WP.AlternativeFunctions.rand_mt_rand,ERROR
+      """
+    And STDOUT should not contain:
+      """
+      /foo-bar-wp.php
+      """
