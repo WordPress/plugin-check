@@ -67,6 +67,10 @@ Feature: Test that the severity level in plugin check works.
       """
       FILE: foo-bar-wp.php
       """
+    And STDOUT should not contain:
+      """
+      /foo-bar-wp.php
+      """
     And STDOUT should contain:
       """
       allow_unfiltered_uploads_detected,ERROR,7

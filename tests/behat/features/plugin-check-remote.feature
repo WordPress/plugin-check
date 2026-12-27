@@ -38,6 +38,14 @@ Feature: Test that the WP-CLI plugin check command works with remote ZIP url.
       """
       FILE: foo-bar-wp.php
       """
+    And STDOUT should not contain:
+      """
+      /foo-bar-wp.php
+      """
+    And STDOUT should not contain:
+      """
+      FILE: /
+      """
     And STDOUT should contain:
       """
       WordPress.WP.AlternativeFunctions.rand_mt_rand,ERROR
