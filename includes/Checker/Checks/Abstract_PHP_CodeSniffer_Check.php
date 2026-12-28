@@ -59,8 +59,6 @@ abstract class Abstract_PHP_CodeSniffer_Check implements Static_Check {
 	/**
 	 * Amends the given result by running the check on the associated plugin.
 	 *
-	 * @SuppressWarnings(PHPMD.NPathComplexity)
-	 *
 	 * @since 1.0.0
 	 *
 	 * @param Check_Result $result The check result to amend, including the plugin context to check.
@@ -90,26 +88,39 @@ abstract class Abstract_PHP_CodeSniffer_Check implements Static_Check {
 
 		// Backup the original command line arguments.
 		$orig_cmd_args = $_SERVER['argv'] ?? '';
+		$args          = $this->get_args( $result );
 
-		$args = $this->get_args( $result );
-
-		// Reset PHP_CodeSniffer config.
 		$this->reset_php_codesniffer_config();
 
-		// Get current installed_paths config.
 		$installed_paths = Config::getConfigData( 'installed_paths' );
-
-		// Override installed_paths to load custom sniffs.
 		if ( isset( $args['installed_paths'] ) && is_array( $args['installed_paths'] ) ) {
 			Config::setConfigData( 'installed_paths', implode( ',', $args['installed_paths'] ), true );
 		}
 
-		// Create the default arguments for PHPCS.
-		$defaults = $this->get_argv_defaults( $result );
+		$_SERVER['argv'] = $this->parse_argv( $args, $this->get_argv_defaults( $result ) );
 
-		// Set the check arguments for PHPCS.
-		$_SERVER['argv'] = $this->parse_argv( $args, $defaults );
+		try {
+			$raw_reports = $this->capture_php_codesniffer_output();
+		} finally {
+			// Reset installed_paths and restore original arguments.
+			Config::setConfigData( 'installed_paths', $installed_paths, true );
+			$_SERVER['argv'] = $orig_cmd_args;
+		}
 
+		$reports = $this->decode_php_codesniffer_reports( $raw_reports );
+		$this->add_result_messages_from_reports( $result, $reports );
+	}
+
+	/**
+	 * Runs PHP_CodeSniffer while excluding deprecation notices and capturing output.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @return string Captured PHPCS report output.
+	 *
+	 * @throws Exception Re-throws any exception raised while PHPCS executes.
+	 */
+	private function capture_php_codesniffer_output() {
 		/*
 		 * Exclude deprecation notices while PHPCS runs. PHPCS 3.x can emit
 		 * deprecation notices during startup, before its ruleset is loaded.
@@ -121,12 +132,11 @@ abstract class Abstract_PHP_CodeSniffer_Check implements Static_Check {
 		$original_error_reporting = error_reporting();
 		error_reporting( $original_error_reporting & ~E_DEPRECATED );
 
-		// Run PHPCS.
 		$php_codesniffer_error_handler = $this->register_php_codesniffer_error_handler();
 		try {
 			ob_start();
 			$this->run_php_codesniffer();
-			$reports = ob_get_clean();
+			return (string) ob_get_clean();
 		} catch ( Exception $e ) {
 			if ( ob_get_level() > 0 ) {
 				ob_end_clean();
@@ -135,15 +145,21 @@ abstract class Abstract_PHP_CodeSniffer_Check implements Static_Check {
 		} finally {
 			$this->restore_php_codesniffer_error_handler( $php_codesniffer_error_handler );
 			error_reporting( $original_error_reporting );
-			// Reset installed_paths.
-			Config::setConfigData( 'installed_paths', $installed_paths, true );
-
-			// Restore original arguments.
-			$_SERVER['argv'] = $orig_cmd_args;
 		}
+	}
 
-		// Parse the reports into data to add to the overall $result.
-		$reports = json_decode( trim( $reports ), true );
+	/**
+	 * Decodes and validates the JSON report returned by PHP_CodeSniffer.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param string $raw_reports Raw PHP_CodeSniffer output.
+	 * @return array Decoded report data.
+	 *
+	 * @throws Exception Thrown when the output is not a valid PHPCS JSON report.
+	 */
+	private function decode_php_codesniffer_reports( $raw_reports ) {
+		$reports = json_decode( trim( $raw_reports ), true );
 
 		if ( ! is_array( $reports ) || ! isset( $reports['files'] ) ) {
 			throw new Exception(
@@ -151,6 +167,18 @@ abstract class Abstract_PHP_CodeSniffer_Check implements Static_Check {
 			);
 		}
 
+		return $reports;
+	}
+
+	/**
+	 * Adds findings from a decoded PHP_CodeSniffer report to the check result.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param Check_Result $result  The check result to amend.
+	 * @param array        $reports Decoded PHP_CodeSniffer report data.
+	 */
+	private function add_result_messages_from_reports( Check_Result $result, array $reports ) {
 		if ( empty( $reports['files'] ) ) {
 			return;
 		}
