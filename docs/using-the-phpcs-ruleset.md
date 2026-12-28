@@ -1,3 +1,5 @@
+[Back to overview](./README.md)
+
 # Using the PHPCS Ruleset in Another Project
 
 A project can run the Plugin Check PHPCS rules from its own ruleset by referencing two files by path.
