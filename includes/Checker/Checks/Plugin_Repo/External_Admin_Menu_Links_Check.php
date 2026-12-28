@@ -84,21 +84,35 @@ class External_Admin_Menu_Links_Check extends Abstract_File_Check {
 		// Build regex pattern for all menu functions.
 		$functions_pattern = implode( '|', array_map( 'preg_quote', $this->menu_functions ) );
 
+		// Pattern to match a single argument. Commas and brackets inside strings, comments and
+		// nested brackets, such as in `__( 'Title', 'text-domain' )`, do not end the argument.
+		$argument_pattern = '(?<argument>(?:' .
+			// Anything without a special meaning.
+			'[^,()\[\]{}\'"\/#]++' .
+			// Single-quoted and double-quoted strings.
+			'|\'(?:[^\'\\\\]++|\\\\.)*+\'' .
+			'|"(?:[^"\\\\]++|\\\\.)*+"' .
+			// Comments, or a slash that does not start one.
+			'|(?:\/\/|#)[^\r\n]*+' .
+			'|\/\*.*?\*\/' .
+			'|\/(?![\/*])' .
+			// Nested brackets.
+			'|[(\[{](?:(?&argument)|,)*+[)\]}]' .
+			')++)';
+
 		// Pattern to match menu function calls with external URLs in the 4th parameter.
 		// This regex matches:
 		// - Function name from the list.
 		// - Opening parenthesis.
-		// - First 3 parameters (non-greedy, can be strings with single/double quotes or variables).
+		// - First 3 parameters.
 		// - 4th parameter containing http://, https://, or // at the start of a string.
-		$pattern = '/\b(' . $functions_pattern . ')\s*\(\s*' .
+		$pattern = '/\b(?:' . $functions_pattern . ')\s*\(' .
 			// First parameter.
-			'(?:[^,]+)\s*,\s*' .
-			// Second parameter.
-			'(?:[^,]+)\s*,\s*' .
-			// Third parameter.
-			'(?:[^,]+)\s*,\s*' .
+			$argument_pattern . ',' .
+			// Second and third parameters.
+			'(?:(?&argument),){2}\s*' .
 			// Fourth parameter - look for external URL (http://, https://, or //).
-			'[\'"](?:https?:)?\/\/[^\'"]+[\'"]/i';
+			'[\'"](?:https?:)?\/\/[^\'"]+[\'"]/is';
 
 		$files = self::files_preg_match_all( $pattern, $php_files );
 
