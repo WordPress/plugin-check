@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<ruleset name="SniffsByPath">
+	<description>References the Plugin Check rules by file path, as an external project would.</description>
+
+	<rule ref="../../../../phpcs-sniffs/PluginCheck/ruleset.xml"/>
+	<rule ref="../../../../phpcs-rulesets/plugin-check.ruleset.xml"/>
+</ruleset>
