@@ -11,7 +11,7 @@ spl_autoload_register(
 	static function ( $class_name ) {
 		$prefix = 'PluginCheckCS\\PluginCheck\\';
 
-		if ( 0 !== strpos( $class_name, $prefix ) ) {
+		if ( 0 !== strncmp( $class_name, $prefix, strlen( $prefix ) ) ) {
 			return;
 		}
 
