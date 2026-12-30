@@ -47,6 +47,14 @@ add_menu_page(
 	'https://example.com/forum'
 );
 
+// ❌ Comment right before the URL.
+add_menu_page(
+	'Blog',
+	'Blog',
+	'manage_options',
+	/* External link. */ 'https://example.com/blog'
+);
+
 // ✅ Translated titles with an internal slug.
 add_menu_page(
 	__( 'Settings', 'test-plugin-external-admin-menu-links-with-complex-arguments' ),
