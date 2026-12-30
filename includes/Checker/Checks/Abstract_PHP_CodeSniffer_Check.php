@@ -14,6 +14,7 @@ use WordPress\Plugin_Check\Checker\Check_Result;
 use WordPress\Plugin_Check\Checker\Static_Check;
 use WordPress\Plugin_Check\Traits\Amend_Check_Result;
 use WordPress\Plugin_Check\Utilities\Ignore_Matcher;
+use WordPress\Plugin_Check\Utilities\PHPCS_Json_Report;
 use WordPress\Plugin_Check\Utilities\Plugin_Request_Utility;
 
 /**
@@ -215,7 +216,7 @@ abstract class Abstract_PHP_CodeSniffer_Check implements Static_Check {
 		$defaults = array(
 			'',
 			$result->plugin()->location(),
-			'--report=Json',
+			'--report=' . PHPCS_Json_Report::class,
 			'--report-width=9999',
 		);
 
