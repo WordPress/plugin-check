@@ -81,43 +81,8 @@ class External_Admin_Menu_Links_Check extends Abstract_File_Check {
 	 * @param array        $php_files List of absolute PHP file paths.
 	 */
 	protected function look_for_external_menu_links( Check_Result $result, array $php_files ) {
-		// Build regex pattern for all menu functions.
-		$functions_pattern = implode( '|', array_map( 'preg_quote', $this->menu_functions ) );
-
-		// Pattern to match a single argument. Commas and brackets inside strings, comments and
-		// nested brackets, such as in `__( 'Title', 'text-domain' )`, do not end the argument.
-		$argument_pattern = '(?<argument>(?:' .
-			// Anything without a special meaning.
-			'[^,()\[\]{}\'"\/#]++' .
-			// Single-quoted and double-quoted strings.
-			'|\'(?:[^\'\\\\]++|\\\\.)*+\'' .
-			'|"(?:[^"\\\\]++|\\\\.)*+"' .
-			// Comments, or a slash that does not start one.
-			'|(?:\/\/|#)[^\r\n]*+' .
-			'|\/\*.*?\*\/' .
-			'|\/(?![\/*])' .
-			// Nested brackets.
-			'|[(\[{](?:(?&argument)|,)*+[)\]}]' .
-			')++)';
-
-		// Pattern to match menu function calls with external URLs in the 4th parameter.
-		// This regex matches:
-		// - Function name from the list.
-		// - Opening parenthesis.
-		// - First 3 parameters.
-		// - 4th parameter containing http://, https://, or // at the start of a string.
-		$pattern = '/\b(?:' . $functions_pattern . ')\s*\(' .
-			// First parameter.
-			$argument_pattern . ',' .
-			// Second and third parameters.
-			'(?:(?&argument),){2}\s*' .
-			// Fourth parameter - look for external URL (http://, https://, or //).
-			'[\'"](?:https?:)?\/\/[^\'"]+[\'"]/is';
-
-		$files = self::files_preg_match_all( $pattern, $php_files );
-
-		if ( ! empty( $files ) ) {
-			foreach ( $files as $file ) {
+		foreach ( $php_files as $file ) {
+			foreach ( $this->find_external_menu_links( $file ) as $link ) {
 				$this->add_result_error_for_file(
 					$result,
 					__(
@@ -125,14 +90,148 @@ class External_Admin_Menu_Links_Check extends Abstract_File_Check {
 						'plugin-check'
 					),
 					'external_admin_menu_link',
-					$file['file'],
-					$file['line'],
-					$file['column'],
+					$file,
+					$link['line'],
+					$link['column'],
 					'https://developer.wordpress.org/plugins/wordpress-org/detailed-plugin-guidelines/#11-plugins-should-not-hijack-the-admin',
 					7
 				);
 			}
 		}
+	}
+
+	/**
+	 * Finds menu function calls with an external URL as the 4th argument in a PHP file.
+	 *
+	 * The file is tokenized, so calls that only appear in comments or strings are ignored.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param string $file Absolute file path.
+	 * @return array<int, array{line: int, column: int}> Positions of the calls.
+	 */
+	private function find_external_menu_links( string $file ): array {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+		$contents = (string) file_get_contents( $file );
+		$links    = array();
+
+		// Avoid tokenizing files that do not mention any of the functions.
+		if ( ! preg_match( '/' . implode( '|', $this->menu_functions ) . '/i', $contents ) ) {
+			return $links;
+		}
+
+		$tokens = $this->get_significant_tokens( $contents );
+
+		foreach ( $tokens as $index => $token ) {
+			if ( ! $this->is_menu_function_name( $token ) || ! isset( $tokens[ $index + 1 ] ) || '(' !== $tokens[ $index + 1 ]['text'] ) {
+				continue;
+			}
+
+			// Look for an external URL (http://, https://, or //) at the start of the 4th argument.
+			if ( ! preg_match( '/^[\'"](?:https?:)?\/\/[^\'"]/i', $this->get_argument( $tokens, $index + 1, 4 ) ) ) {
+				continue;
+			}
+
+			$before  = substr( $contents, 0, $token['offset'] );
+			$links[] = array(
+				'line'   => substr_count( $before, "\n" ) + 1,
+				'column' => strlen( $before ) - (int) strrpos( "\n" . $before, "\n" ) + 1,
+			);
+		}
+
+		return $links;
+	}
+
+	/**
+	 * Tokenizes PHP code and removes whitespace and comments.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param string $contents PHP code.
+	 * @return array<int, array{id: int|null, text: string, offset: int}> List of tokens. The ID is null for
+	 *                                                                    single characters such as brackets.
+	 */
+	private function get_significant_tokens( string $contents ): array {
+		$tokens = array();
+		$offset = 0;
+
+		foreach ( token_get_all( $contents ) as $token ) {
+			$id   = is_array( $token ) ? $token[0] : null;
+			$text = is_array( $token ) ? $token[1] : $token;
+
+			if ( ! in_array( $id, array( T_WHITESPACE, T_COMMENT, T_DOC_COMMENT ), true ) ) {
+				$tokens[] = array(
+					'id'     => $id,
+					'text'   => $text,
+					'offset' => $offset,
+				);
+			}
+
+			$offset += strlen( $text );
+		}
+
+		return $tokens;
+	}
+
+	/**
+	 * Checks whether a token is the name of one of the menu functions.
+	 *
+	 * On PHP 8.0+, a name with a leading backslash is a single T_NAME_FULLY_QUALIFIED token.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param array $token Token from get_significant_tokens().
+	 * @return bool
+	 */
+	private function is_menu_function_name( array $token ): bool {
+		$is_name = T_STRING === $token['id']
+			|| ( defined( 'T_NAME_FULLY_QUALIFIED' ) && constant( 'T_NAME_FULLY_QUALIFIED' ) === $token['id'] );
+
+		return $is_name && in_array( strtolower( ltrim( $token['text'], '\\' ) ), $this->menu_functions, true );
+	}
+
+	/**
+	 * Gets the code of a single argument of a function call, without whitespace and comments.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param array $tokens     Tokens from get_significant_tokens().
+	 * @param int   $open_index Index of the opening parenthesis of the call.
+	 * @param int   $position   Position of the argument, starting at 1.
+	 * @return string The argument, or an empty string if the call has fewer arguments.
+	 */
+	private function get_argument( array $tokens, int $open_index, int $position ): string {
+		$argument = '';
+		$current  = 1;
+		$depth    = 0;
+		$count    = count( $tokens );
+
+		for ( $index = $open_index + 1; $index < $count; $index++ ) {
+			$text = $tokens[ $index ]['text'];
+
+			// Opening braces inside double-quoted strings have an ID, their closing braces do not.
+			$is_syntax = null === $tokens[ $index ]['id'] || in_array( $tokens[ $index ]['id'], array( T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES ), true );
+
+			if ( $is_syntax && 0 === $depth && in_array( $text, array( ',', ')' ), true ) ) {
+				if ( ')' === $text || $current === $position ) {
+					break;
+				}
+				++$current;
+				continue;
+			}
+
+			if ( $is_syntax && in_array( $text, array( '(', '[', '{', '${' ), true ) ) {
+				++$depth;
+			} elseif ( $is_syntax && in_array( $text, array( ')', ']', '}' ), true ) ) {
+				--$depth;
+			}
+
+			if ( $current === $position ) {
+				$argument .= $text;
+			}
+		}
+
+		return $argument;
 	}
 
 	/**
