@@ -410,6 +410,79 @@ PHP
 			,
 				array( 3 ),
 			),
+			'personal key with a UI word'       => array(
+				<<<'PHP'
+update_user_meta( 1, 'tour_guest_email', 'x' );
+update_post_meta( 1, 'tour_booking_phone', 'x' );
+PHP
+			,
+				array( 2, 3 ),
+			),
+			'mail is not email'                 => array(
+				<<<'PHP'
+update_user_meta( 1, 'enable_mail_alerts', 'x' );
+update_user_meta( 1, 'disable_mail', 'x' );
+update_user_meta( 1, 'the_mail_sent', 'x' );
+PHP
+			,
+				array(),
+			),
+			'email written with a separator'    => array(
+				<<<'PHP'
+update_user_meta( 1, 'user_e_mail', 'x' );
+update_user_meta( 1, 'e-mail', 'x' );
+PHP
+			,
+				array( 2, 3 ),
+			),
+			'unresolved key on profile screen'  => array(
+				<<<'PHP'
+add_action( 'show_user_profile', 'f' );
+update_user_meta( 1, $key, 'x' );
+PHP
+			,
+				array( 3 ),
+			),
+			'removed profile screen hook'       => array(
+				<<<'PHP'
+remove_action( 'show_user_profile', 'f' );
+update_user_meta( 1, 'mastodon', 'x' );
+PHP
+			,
+				array(),
+			),
+			'core nickname and description'     => array(
+				<<<'PHP'
+add_action( 'edit_user_profile', 'f' );
+update_user_meta( 1, 'nickname', 'x' );
+update_user_meta( 1, 'description', 'x' );
+PHP
+			,
+				array(),
+			),
+			'inherited constant'                => array(
+				<<<'PHP'
+class A extends B { function s() { update_user_meta( 1, self::KEY, 'x' ); } }
+class C { const KEY = 'email'; }
+PHP
+			,
+				array(),
+			),
+			'constant through this'             => array(
+				<<<'PHP'
+class A { const KEY = 'email'; function s() { update_user_meta( 1, $this::KEY, 'x' ); } }
+PHP
+			,
+				array( 2 ),
+			),
+			'enum constant'                     => array(
+				<<<'PHP'
+enum E: string { const K = 'email'; }
+update_user_meta( 1, E::K, 'x' );
+PHP
+			,
+				array( 3 ),
+			),
 		);
 	}
 

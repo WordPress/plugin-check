@@ -123,7 +123,8 @@ trait Resolve_Token_Strings {
 		$depth       = 0;
 
 		foreach ( $tokens as $i => $token ) {
-			if ( in_array( $token[0], array( T_CLASS, T_INTERFACE, T_TRAIT ), true ) && isset( $tokens[ $i + 1 ] ) && T_STRING === $tokens[ $i + 1 ][0] ) {
+			// `enum` has its own token only on PHP 8.1+, so it is matched by its text.
+			if ( ( in_array( $token[0], array( T_CLASS, T_INTERFACE, T_TRAIT ), true ) || 'enum' === strtolower( $token[1] ) ) && isset( $tokens[ $i + 1 ] ) && T_STRING === $tokens[ $i + 1 ][0] ) {
 				$pending = $tokens[ $i + 1 ][1];
 			} elseif ( in_array( $token[0], array( '{', T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES ), true ) ) {
 				++$depth;
@@ -206,26 +207,17 @@ trait Resolve_Token_Strings {
 
 		if ( 3 === count( $part ) && T_DOUBLE_COLON === $part[1][0] ) {
 			$segments = explode( '\\', $part[0][1] );
-			$owner    = in_array( strtolower( $part[0][1] ), array( 'self', 'static' ), true ) ? $class_name : end( $segments );
+			$owner    = in_array( strtolower( $part[0][1] ), array( 'self', 'static', '$this' ), true ) ? $class_name : end( $segments );
 		} elseif ( 1 !== count( $part ) ) {
 			return array();
 		}
 
-		$declared = $constants[ ltrim( $last[1], '\\' ) ] ?? array();
-		if ( isset( $declared[ $owner ] ) ) {
-			$declared = array( $owner => $declared[ $owner ] );
-		} elseif ( '' === $owner ) {
-			// A bare name is never a class constant.
-			$declared = array();
-		}
-
 		$options = array();
 
+		// A constant the class does not declare itself, like an inherited one, stays unresolved.
 		// shortcut: namespaces are ignored, so classes with the same short name share their values.
-		foreach ( $declared as $declaring_class => $values_of_class ) {
-			foreach ( $values_of_class as $value ) {
-				$options = array_merge( $options, $this->resolve_strings( $value, $constants, (string) $declaring_class, $depth + 1 ) );
-			}
+		foreach ( $constants[ ltrim( $last[1], '\\' ) ][ $owner ] ?? array() as $value ) {
+			$options = array_merge( $options, $this->resolve_strings( $value, $constants, $owner, $depth + 1 ) );
 		}
 
 		return $options;

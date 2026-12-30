@@ -64,7 +64,7 @@ class Personal_Data_Exporter_Check extends Abstract_File_Check {
 	 * @since 2.3.0
 	 * @var string
 	 */
-	const PERSONAL_KEY_PATTERN = '/e[_-]?mail|phone|first_?name|last_?name|(?<!ip_)(?<!ip)(?<!mac_)address|avatar|profile|billing|oauth/i';
+	const PERSONAL_KEY_PATTERN = '/email|(?<![a-z])e[_-]mail|phone|first_?name|last_?name|(?<!ip_)(?<!ip)(?<!mac_)address|avatar|profile|billing|oauth/i';
 
 	/**
 	 * Post meta keys that look personal. Stricter, because post meta mostly describes content.
@@ -80,7 +80,7 @@ class Personal_Data_Exporter_Check extends Abstract_File_Check {
 	 * @since 2.3.0
 	 * @var string[]
 	 */
-	const CORE_EXPORTED_KEYS = array( 'first_name', 'last_name' );
+	const CORE_EXPORTED_KEYS = array( 'first_name', 'last_name', 'nickname', 'description' );
 
 	/**
 	 * Functions and wrapper methods that add a callback to a hook.
@@ -91,7 +91,7 @@ class Personal_Data_Exporter_Check extends Abstract_File_Check {
 	const HOOK_ADDERS = array( 'add_filter', 'add_action', 'addfilter', 'addaction' );
 
 	/**
-	 * Keys that only store user interface state.
+	 * Keys that only store user interface state. Only used for the profile screen rule.
 	 *
 	 * @since 2.3.0
 	 * @var string
@@ -220,10 +220,10 @@ class Personal_Data_Exporter_Check extends Abstract_File_Check {
 					return null;
 				}
 
-				if ( 'show_user_profile' === $hook || 'edit_user_profile' === $hook ) {
-					$declarations['has_profile_field'] = true;
-				} elseif ( 'wp_privacy_personal_data_erasers' === $hook || ( 'user_contactmethods' === $hook && $this->is_added_hook( $tokens, $i ) ) ) {
+				if ( 'wp_privacy_personal_data_erasers' === $hook || ( 'user_contactmethods' === $hook && $this->is_added_hook( $tokens, $i ) ) ) {
 					$declarations['matches'][] = array( $file, $token[2] );
+				} elseif ( ( 'show_user_profile' === $hook || 'edit_user_profile' === $hook ) && $this->is_added_hook( $tokens, $i ) ) {
+					$declarations['has_profile_field'] = true;
 				}
 			}
 
@@ -279,6 +279,9 @@ class Personal_Data_Exporter_Check extends Abstract_File_Check {
 	/**
 	 * Checks whether a meta write call stores personal data.
 	 *
+	 * In a plugin that adds profile screen fields, every user meta write counts, unresolved keys
+	 * included, as such fields are often saved in a loop. Only user interface keys are ignored there.
+	 *
 	 * @since 2.3.0
 	 *
 	 * @param string $name              Meta function name.
@@ -301,17 +304,21 @@ class Personal_Data_Exporter_Check extends Abstract_File_Check {
 
 		$keys = $this->resolve_strings( $args[ $key_position ], $constants, $class_name );
 
-		if ( $this->is_ignored_key( $name, $type, $keys ) ) {
+		if ( $this->is_core_exported( $name, $type, $keys ) ) {
 			return false;
 		}
 
 		$pattern = 'post' === $type ? self::PERSONAL_POST_KEY_PATTERN : self::PERSONAL_KEY_PATTERN;
 
-		return preg_grep( $pattern, $keys ) || ( $has_profile_field && 'user' === $type );
+		if ( preg_grep( $pattern, $keys ) ) {
+			return true;
+		}
+
+		return $has_profile_field && 'user' === $type && ! preg_grep( self::UI_KEY_PATTERN, $keys );
 	}
 
 	/**
-	 * Checks whether the meta key never needs to be exported by the plugin.
+	 * Checks whether core's own exporter already includes the meta.
 	 *
 	 * @since 2.3.0
 	 *
@@ -320,11 +327,7 @@ class Personal_Data_Exporter_Check extends Abstract_File_Check {
 	 * @param string[] $keys Possible meta keys.
 	 * @return bool
 	 */
-	private function is_ignored_key( string $name, string $type, array $keys ): bool {
-		if ( preg_grep( self::UI_KEY_PATTERN, $keys ) ) {
-			return true;
-		}
-
+	private function is_core_exported( string $name, string $type, array $keys ): bool {
 		// `update_user_option()` prefixes the key, so core does not export those.
 		return 'user' === $type && 'update_user_option' !== $name && $keys && ! array_diff( $keys, self::CORE_EXPORTED_KEYS );
 	}
