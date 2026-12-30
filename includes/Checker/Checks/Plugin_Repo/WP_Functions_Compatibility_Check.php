@@ -285,7 +285,7 @@ class WP_Functions_Compatibility_Check extends Abstract_File_Check {
 		$calls             = array();
 
 		foreach ( $tokens as $index => $token ) {
-			if ( ! is_array( $token ) || T_STRING !== $token[0] ) {
+			if ( ! $this->is_function_name_token( $token ) ) {
 				continue;
 			}
 
@@ -298,7 +298,7 @@ class WP_Functions_Compatibility_Check extends Abstract_File_Check {
 				continue;
 			}
 
-			$function_name = strtolower( $token[1] );
+			$function_name = $this->get_normalized_function_name( $token );
 
 			// Skip calls that are guarded by a function_exists() check for the same
 			// function anywhere in the file. This is a documented backward
@@ -332,7 +332,7 @@ class WP_Functions_Compatibility_Check extends Abstract_File_Check {
 		$guarded = array();
 
 		foreach ( $tokens as $index => $token ) {
-			if ( ! is_array( $token ) || T_STRING !== $token[0] || 'function_exists' !== strtolower( $token[1] ) ) {
+			if ( ! $this->is_function_name_token( $token ) || 'function_exists' !== $this->get_normalized_function_name( $token ) ) {
 				continue;
 			}
 
@@ -351,7 +351,7 @@ class WP_Functions_Compatibility_Check extends Abstract_File_Check {
 	 * @since 2.0.0
 	 *
 	 * @param array $tokens Token stream.
-	 * @param int   $index  Index of the function_exists T_STRING token.
+	 * @param int   $index  Index of the function_exists name token.
 	 * @return string|null Lowercase function name, or null when the call is not a
 	 *                     global function_exists() with a single string literal argument.
 	 */
@@ -381,7 +381,39 @@ class WP_Functions_Compatibility_Check extends Abstract_File_Check {
 	}
 
 	/**
-	 * Checks whether a tokenized T_STRING is a global function call.
+	 * Checks whether a token can be the name of a called function.
+	 *
+	 * On PHP 8.0+, a name with a leading backslash is a single T_NAME_FULLY_QUALIFIED token.
+	 * On PHP 7.4, it is a T_NS_SEPARATOR followed by a T_STRING.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param array|string $token Token.
+	 * @return bool
+	 */
+	private function is_function_name_token( $token ): bool {
+		if ( ! is_array( $token ) ) {
+			return false;
+		}
+
+		return T_STRING === $token[0]
+			|| ( defined( 'T_NAME_FULLY_QUALIFIED' ) && constant( 'T_NAME_FULLY_QUALIFIED' ) === $token[0] );
+	}
+
+	/**
+	 * Gets the lowercase function name of a token, without a leading backslash.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param array $token Token.
+	 * @return string
+	 */
+	private function get_normalized_function_name( array $token ): string {
+		return strtolower( ltrim( $token[1], '\\' ) );
+	}
+
+	/**
+	 * Checks whether a function name token is a global function call.
 	 *
 	 * @since 2.0.0
 	 *
@@ -399,6 +431,11 @@ class WP_Functions_Compatibility_Check extends Abstract_File_Check {
 
 		if ( is_array( $previous_token ) ) {
 			if ( in_array( $previous_token[0], array( T_FUNCTION, T_NEW, T_OBJECT_OPERATOR, T_DOUBLE_COLON ), true ) ) {
+				return false;
+			}
+
+			// The nullsafe operator token is only available on PHP 8.0+.
+			if ( defined( 'T_NULLSAFE_OBJECT_OPERATOR' ) && constant( 'T_NULLSAFE_OBJECT_OPERATOR' ) === $previous_token[0] ) {
 				return false;
 			}
 
