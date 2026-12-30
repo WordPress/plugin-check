@@ -64,6 +64,6 @@ class Late_Escaping_Check_Tests extends WP_UnitTestCase {
 		$this->assertSame( array( 18, 21, 23 ), array_keys( $errors['load.php'] ) );
 
 		// The invalid byte is replaced, so the message can still be displayed.
-		$this->assertStringContainsString( "Caf\u{FFFD}", $errors['load.php'][21][6][0]['message'] );
+		$this->assertStringContainsString( "\u{FFFD} \$test_plugin_name", $errors['load.php'][21][6][0]['message'] );
 	}
 }
