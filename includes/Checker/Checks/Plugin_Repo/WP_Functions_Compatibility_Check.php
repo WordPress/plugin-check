@@ -351,7 +351,7 @@ class WP_Functions_Compatibility_Check extends Abstract_File_Check {
 	 * @since 2.0.0
 	 *
 	 * @param array $tokens Token stream.
-	 * @param int   $index  Index of the function_exists T_STRING token.
+	 * @param int   $index  Index of the function_exists name token.
 	 * @return string|null Lowercase function name, or null when the call is not a
 	 *                     global function_exists() with a single string literal argument.
 	 */
@@ -413,7 +413,7 @@ class WP_Functions_Compatibility_Check extends Abstract_File_Check {
 	}
 
 	/**
-	 * Checks whether a tokenized T_STRING is a global function call.
+	 * Checks whether a function name token is a global function call.
 	 *
 	 * @since 2.0.0
 	 *
