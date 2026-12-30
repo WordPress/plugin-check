@@ -115,4 +115,35 @@ class Enqueued_Styles_Size_Check_Tests extends Runtime_Check_UnitTestCase {
 		$this->assertEquals( 0, $results->get_error_count() );
 		$this->assertEquals( 4, $results->get_warning_count() );
 	}
+
+	public function test_run_counts_external_dependencies() {
+		require UNIT_TESTS_PLUGIN_DIR . 'test-plugin-enqueued-style-size-check/load.php';
+
+		// Above the plugin's style plus its direct dependency (1050 bytes), below the total once the
+		// transitive dependency is counted (1550 bytes).
+		$check   = new Enqueued_Styles_Size_Check( 1200 );
+		$context = $this->get_context( WP_PLUGIN_CHECK_MAIN_FILE );
+		$results = $this->run_check( $check, $context );
+
+		$this->assertEmpty( $results->get_errors() );
+		$this->assertEquals( 4, $results->get_warning_count() );
+
+		// A 34-byte stylesheet with a 16-byte inline block, and 1500 bytes of dependencies.
+		$expected_plugin_size     = 50;
+		$expected_dependency_size = 1500;
+		$expected_total_size      = $expected_plugin_size + $expected_dependency_size;
+
+		$split_warning = null;
+		foreach ( $this->flatten_warning_messages( $results->get_warnings() ) as $message ) {
+			if ( false !== strpos( $message, 'add a further' ) ) {
+				$split_warning = $message;
+				break;
+			}
+		}
+
+		$this->assertNotNull( $split_warning, 'A warning should break down the plugin styles and their dependencies.' );
+		$this->assertStringContainsString( 'total ' . size_format( $expected_plugin_size ) . ',', $split_warning );
+		$this->assertStringContainsString( 'add a further ' . size_format( $expected_dependency_size ) . ',', $split_warning );
+		$this->assertStringContainsString( 'for a combined ' . size_format( $expected_total_size ) . ',', $split_warning );
+	}
 }

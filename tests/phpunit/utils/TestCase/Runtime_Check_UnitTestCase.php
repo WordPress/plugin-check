@@ -101,4 +101,33 @@ abstract class Runtime_Check_UnitTestCase extends WP_UnitTestCase {
 
 		return $results;
 	}
+
+	/**
+	 * Flattens the nested warnings array into a plain list of warning messages.
+	 *
+	 * Warnings are keyed by file, then line, then column, with a list of message data at each
+	 * position, so pull every message out regardless of where it landed.
+	 *
+	 * @since 2.3.0
+	 *
+	 * @param array $warnings Warnings as returned by Check_Result::get_warnings().
+	 * @return string[] The warning messages.
+	 */
+	protected function flatten_warning_messages( $warnings ) {
+		$messages = array();
+
+		foreach ( $warnings as $lines ) {
+			foreach ( $lines as $columns ) {
+				foreach ( $columns as $items ) {
+					foreach ( $items as $item ) {
+						if ( isset( $item['message'] ) ) {
+							$messages[] = $item['message'];
+						}
+					}
+				}
+			}
+		}
+
+		return $messages;
+	}
 }
