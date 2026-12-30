@@ -51,8 +51,9 @@ final class LocalhostSniff extends Sniff {
 		/*
 		 * Matches a local host with an optional port. The lookahead makes sure that the host
 		 * ends there, so that domains such as localhost.example.com are not matched.
+		 * A {...} block is matched as a whole, as interpolated variables can contain quotes.
 		 */
-		$pattern = '~(?:https?:)?//(?:localhost|127\.0\.0\.1|[^\s/?#\'"]+\.local(?:host)?)(?::\d+)?(?![\w-]|\.\w)~i';
+		$pattern = '~(?:https?:)?//(?:localhost|127\.0\.0\.1|(?!\.)[^\s/?#\'"{]*(?:\{[^}]*\}[^\s/?#\'"{]*)*\.local(?:host)?)(?::\d+)?(?![\w-]|\.\w)~i';
 
 		if ( preg_match_all( $pattern, $content, $matches ) > 0 ) {
 			foreach ( $matches[0] as $match ) {

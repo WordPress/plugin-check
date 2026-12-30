@@ -49,7 +49,8 @@ final class LocalhostUnitTest extends AbstractSniffUnitTest {
 			51 => 1,
 			52 => 1,
 			53 => 1,
-			54 => 2,
+			54 => 1,
+			55 => 2,
 		);
 	}
 

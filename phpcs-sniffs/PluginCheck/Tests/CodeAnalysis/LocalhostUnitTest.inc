@@ -51,6 +51,7 @@ $query_string       = 'http://docker.local?foo=bar'; // Error.
 $end_of_sentence    = 'The URL is http://localhost.'; // Error.
 $interpolated_port  = "http://localhost:$port/api"; // Error.
 $interpolated_host  = "http://{$name}.local/api"; // Error.
+$interpolated_key   = "http://{$config['name']}.local/api"; // Error.
 $two_urls_with_port = 'http://localhost:8080 and http://docker.local:3000'; // Errors.
 
 $localdomain        = 'https://example.localdomain.com/'; // Good.
