@@ -18,6 +18,6 @@
 echo $test_plugin_before;
 
 // The next line contains a byte that is not valid UTF-8, as in files saved as ISO-8859-1.
-echo "Café $test_plugin_name";
+echo "© $test_plugin_name";
 
 echo $test_plugin_after;
