@@ -188,7 +188,7 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 	}
 
 	/**
-	 * Checks if an expression is a protection pattern (defined() || exit).
+	 * Checks if an expression is a protection pattern (defined() || exit, or defined() or exit).
 	 * Matches the internal scanner's approach.
 	 *
 	 * @since 1.9.0
@@ -199,7 +199,8 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 	 */
 	private function is_protection_expression( $expr, array $protected_vars ) {
 		$class = get_class( $expr );
-		if ( 'PhpParser\Node\Expr\BinaryOp\BooleanOr' === $class ) {
+		// The `or` keyword is parsed as LogicalOr, `||` as BooleanOr.
+		if ( in_array( $class, array( 'PhpParser\Node\Expr\BinaryOp\BooleanOr', 'PhpParser\Node\Expr\BinaryOp\LogicalOr' ), true ) ) {
 			// @phpstan-ignore-next-line Access to property $left on PhpParser\Node\Expr\BinaryOp\BooleanOr.
 			if ( ! empty( $expr->left ) && ! empty( $expr->right ) ) {
 				// @phpstan-ignore-next-line Access to property $right on PhpParser\Node\Expr\BinaryOp\BooleanOr.

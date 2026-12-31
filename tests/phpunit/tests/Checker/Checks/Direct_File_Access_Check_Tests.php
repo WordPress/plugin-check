@@ -317,4 +317,30 @@ class Direct_File_Access_Check_Tests extends WP_UnitTestCase {
 		// Files with only declare(strict_types=1) should not produce errors.
 		$this->assertArrayNotHasKey( 'file-with-declare-only.php', $errors );
 	}
+
+	public function test_run_allows_or_keyword_guards() {
+		$check_context = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-direct-file-access-without-errors/load.php' );
+		$check_result  = new Check_Result( $check_context );
+
+		$check = new Direct_File_Access_Check();
+		$check->run( $check_result );
+
+		$errors = $check_result->get_errors();
+
+		$this->assertArrayNotHasKey( 'file-with-abspath-or-keyword-nested-call.php', $errors );
+		$this->assertArrayNotHasKey( 'file-with-wpinc-or-keyword-nested-call.php', $errors );
+		$this->assertArrayNotHasKey( 'file-with-abspath-or-keyword-after-long-header.php', $errors );
+	}
+
+	public function test_run_flags_or_keyword_guard_without_exit() {
+		$check_context = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-direct-file-access-with-errors/load.php' );
+		$check_result  = new Check_Result( $check_context );
+
+		$check = new Direct_File_Access_Check();
+		$check->run( $check_result );
+
+		$errors = $check_result->get_errors();
+
+		$this->assertArrayHasKey( 'file-with-abspath-or-keyword-without-exit.php', $errors );
+	}
 }
