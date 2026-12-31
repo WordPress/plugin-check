@@ -13,6 +13,9 @@ parameters:
     - tests/phpstan/stubs/exitexception.php
     - tests/phpstan/stubs/formatter.php
     - tests/phpstan/stubs/readme-parser.php
+    - vendor/squizlabs/php_codesniffer/src/Files/File.php
+    - vendor/squizlabs/php_codesniffer/src/Reports/Json.php
+    - vendor/squizlabs/php_codesniffer/src/Reports/Report.php
   dynamicConstantNames:
     - WP_PLUGIN_CHECK_PLUGIN_DIR_URL
   treatPhpDocTypesAsCertain: false
