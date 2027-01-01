@@ -43,6 +43,8 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
+          # Pinned to 8.5: PDepend 2.x (used by PHPMD 2.15) logs PHP_INT_MAX notices on PHP 8.6+.
+          # Switch back to 'latest' after upgrading to PHPMD 3. See #1625.
           php-version: '8.5'
 
       - name: Validate Composer configuration
