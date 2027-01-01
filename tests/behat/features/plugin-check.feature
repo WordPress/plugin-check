@@ -85,6 +85,12 @@ Feature: Test that the WP-CLI command works.
     When I run the WP-CLI command `plugin check foo-single.php --ignore-warnings`
     Then STDOUT should not be empty
 
+    When I run the WP-CLI command `plugin check foo-single.php --ignore-warnings --format=csv`
+    Then STDOUT should contain:
+      """
+      line,column,code,message,docs
+      """
+
     When I run the WP-CLI command `plugin check foo-single.php --checks=plugin_review_phpcs`
     Then STDOUT should contain:
       """
