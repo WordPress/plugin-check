@@ -52,3 +52,4 @@ esc_html__( 'Hello World!', 'test_plugin_check_errors' );
 esc_html__( 'Hello World!', 'test plugin check errors' );
 esc_html__( 'Hello World!', 'Test-Plugin-Check_Errors' );
 esc_html__( 'Hello World!', 'test,plugin-check-errors' );
+esc_html__( 'Hello World!', 'test_plugin_check_errors_v3' );
