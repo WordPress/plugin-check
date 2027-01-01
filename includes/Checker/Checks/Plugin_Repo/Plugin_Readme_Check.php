@@ -534,7 +534,7 @@ class Plugin_Readme_Check extends Abstract_File_Check {
 
 		foreach ( $notices as $version => $notice ) {
 			// Apply the length restriction without counting HTML entities.
-			$notice_length = mb_strlen( html_entity_decode( $notice, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) ?: $notice );
+			$notice_length = mb_strlen( html_entity_decode( $notice, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401 ) );
 
 			if ( $notice_length > $maximum_characters ) {
 				if ( empty( $version ) ) {
