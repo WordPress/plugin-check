@@ -12,6 +12,8 @@ use InvalidArgumentException;
 use WordPress\Plugin_Check\Checker\AJAX_Runner;
 use WordPress\Plugin_Check\Checker\Runtime_Check;
 use WordPress\Plugin_Check\Checker\Runtime_Environment_Setup;
+use WordPress\Plugin_Check\Utilities\Dist_Ignore_Utility;
+use WordPress\Plugin_Check\Utilities\Ignore_File_Utility;
 use WordPress\Plugin_Check\Utilities\PCP_Ignore_Utility;
 use WordPress\Plugin_Check\Utilities\Plugin_Request_Utility;
 use WordPress\Plugin_Check\Utilities\Results_Exporter;
@@ -290,19 +292,23 @@ final class Admin_AJAX {
 		$types                = filter_input( INPUT_POST, 'types', FILTER_DEFAULT, FILTER_FORCE_ARRAY );
 		$types                = is_null( $types ) ? array( 'error', 'warning' ) : $types;
 
-		$pcpignore_warning = '';
+		$pcpignore_warning  = '';
+		$distignore_warning = '';
 
 		try {
 			$runner->set_experimental_flag( $include_experimental );
 			$runner->set_check_slugs( $checks );
 			$runner->set_plugin( $plugin );
 			if ( $use_pcpignore ) {
-				$plugin_path = $runner->get_plugin_basename();
-				$plugin_path = is_dir( $plugin_path ) ? $plugin_path : WP_PLUGIN_DIR . '/' . $plugin_path;
+				// One "Use custom exclusions" option applies every exclusion file the plugin has.
+				$plugin_path = Ignore_File_Utility::get_plugin_path( $runner->get_plugin_basename() );
 
 				PCP_Ignore_Utility::apply_exclusions( $plugin_path );
-
 				$pcpignore_warning = PCP_Ignore_Utility::get_warning();
+
+				// Each check is its own request; reuse the resolved list across them.
+				Dist_Ignore_Utility::apply_cached_exclusions( $plugin_path );
+				$distignore_warning = Dist_Ignore_Utility::get_warning();
 			}
 			$runner->set_use_ai( $use_ai );
 			$results = $runner->run();
@@ -317,6 +323,10 @@ final class Admin_AJAX {
 
 		if ( '' !== $pcpignore_warning ) {
 			$response_data['pcpignore_warning'] = $pcpignore_warning;
+		}
+
+		if ( '' !== $distignore_warning ) {
+			$response_data['distignore_warning'] = $distignore_warning;
 		}
 
 		// Include AI analysis results if available.

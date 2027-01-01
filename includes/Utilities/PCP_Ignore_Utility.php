@@ -62,7 +62,7 @@ class PCP_Ignore_Utility {
 			'files'       => array(),
 		);
 
-		$plugin_directory = self::resolve_plugin_directory( $plugin_path );
+		$plugin_directory = Ignore_File_Utility::resolve_plugin_directory( $plugin_path );
 
 		if ( null === $plugin_directory ) {
 			return $empty_exclusions;
@@ -75,31 +75,6 @@ class PCP_Ignore_Utility {
 		}
 
 		return self::parse_exclusions( $lines );
-	}
-
-	/**
-	 * Resolves the plugin directory that may hold a `.pcpignore` file.
-	 *
-	 * @since 2.2.0
-	 *
-	 * @param string $plugin_path Plugin directory or main plugin file path.
-	 * @return string|null The normalized, untrailingslashed plugin directory, or null
-	 *                      if the plugin is a single-file plugin, which is not supported.
-	 */
-	private static function resolve_plugin_directory( $plugin_path ) {
-		$plugin_directory = is_dir( $plugin_path ) ? $plugin_path : dirname( $plugin_path );
-		$plugin_directory = untrailingslashit( wp_normalize_path( $plugin_directory ) );
-
-		// Single-file plugins live directly inside the shared plugins directory
-		// and have no dedicated directory of their own to hold a .pcpignore
-		// file. Resolving to WP_PLUGIN_DIR would incorrectly apply exclusions
-		// meant for one plugin to every other plugin scanned from that shared
-		// location, so .pcpignore is not supported for single-file plugins.
-		if ( untrailingslashit( wp_normalize_path( WP_PLUGIN_DIR ) ) === $plugin_directory ) {
-			return null;
-		}
-
-		return $plugin_directory;
 	}
 
 	/**
@@ -213,20 +188,6 @@ class PCP_Ignore_Utility {
 	 * @param string $plugin_path Plugin directory or main plugin file path.
 	 */
 	public static function apply_exclusions( $plugin_path ) {
-		$exclusions = self::get_exclusions( $plugin_path );
-
-		add_filter(
-			'wp_plugin_check_ignore_directories',
-			static function ( $directories ) use ( $exclusions ) {
-				return array_unique( array_merge( $directories, $exclusions['directories'] ) );
-			}
-		);
-
-		add_filter(
-			'wp_plugin_check_ignore_files',
-			static function ( $files ) use ( $exclusions ) {
-				return array_unique( array_merge( $files, $exclusions['files'] ) );
-			}
-		);
+		Ignore_File_Utility::add_exclusions( self::get_exclusions( $plugin_path ) );
 	}
 }
