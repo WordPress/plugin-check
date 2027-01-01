@@ -46,8 +46,35 @@ class Minified_Files_Check extends Abstract_PHP_CodeSniffer_Check {
 		return array(
 			'extensions' => 'php',
 			'standard'   => 'PluginCheck',
-			'sniffs'     => 'Internal.Tokenizer.Exception',
+			'sniffs'     => 'PluginCheck.CodeAnalysis.Heredoc',
 		);
+	}
+
+	/**
+	 * Adds a result message for tokenizer errors only.
+	 *
+	 * PHPCS reports tokenizer errors while parsing files, not from a sniff.
+	 * A valid sniff is requested so PHPCS registers the standard, and all
+	 * messages from that sniff are ignored here.
+	 *
+	 * @since 2.2.0
+	 *
+	 * @param Check_Result $result   The check result to amend, including the plugin context to check.
+	 * @param bool         $error    Whether it is an error or notice.
+	 * @param string       $message  Error message.
+	 * @param string       $code     Error code.
+	 * @param string       $file     Absolute path to the file where the issue was found.
+	 * @param int          $line     The line on which the message occurred. Default is 0 (unknown line).
+	 * @param int          $column   The column on which the message occurred. Default is 0 (unknown column).
+	 * @param string       $docs     URL for further information about the message.
+	 * @param int          $severity Severity level. Default is 5.
+	 */
+	protected function add_result_message_for_file( Check_Result $result, $error, $message, $code, $file, $line = 0, $column = 0, string $docs = '', $severity = 5 ) {
+		if ( 'Internal.Tokenizer.Exception' !== $code ) {
+			return;
+		}
+
+		parent::add_result_message_for_file( $result, $error, $message, $code, $file, $line, $column, $docs, $severity );
 	}
 
 	/**

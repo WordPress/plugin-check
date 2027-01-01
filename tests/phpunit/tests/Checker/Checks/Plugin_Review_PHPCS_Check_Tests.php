@@ -52,13 +52,13 @@ class Plugin_Review_PHPCS_Check_Tests extends WP_UnitTestCase {
 		$this->assertSame( 'Generic.Files.ByteOrderMark.Found', $errors['file-with-bom.php'][1][1][0]['code'] );
 
 		// There should not be WordPress.WP.AlternativeFunctions.json_encode_json_encode error on Line no 36 and column no at 18.
-		$this->assertCount( 0, wp_list_filter( $errors['load.php'][36][18], array( 'code' => 'WordPress.WP.AlternativeFunctions.json_encode_json_encode' ) ) );
+		$this->assertArrayNotHasKey( 36, $errors['load.php'] );
 
 		// There should not be WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents error on Line no 38 and column no 1.
-		$this->assertCount( 0, wp_list_filter( $errors['load.php'][38][1], array( 'code' => 'WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents' ) ) );
+		$this->assertArrayNotHasKey( 38, $errors['load.php'] );
 
 		// There should not be WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents error on Line no 39 and column no 1.
-		$this->assertCount( 0, wp_list_filter( $errors['load.php'][39][1], array( 'code' => 'WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents' ) ) );
+		$this->assertArrayNotHasKey( 39, $errors['load.php'] );
 
 		// Check for existing forbidden functions.
 		$forbidden_found = 'Generic.PHP.ForbiddenFunctions.Found';
@@ -231,6 +231,59 @@ class Plugin_Review_PHPCS_Check_Tests extends WP_UnitTestCase {
 			$this->assertSame( $original_error_handler, $current_error_handler );
 		} finally {
 			restore_error_handler();
+		}
+	}
+
+	public function test_run_excludes_deprecations_and_restores_error_reporting() {
+		$plugin_review_phpcs_check = new class() extends Plugin_Review_PHPCS_Check {
+			/** @var int */
+			public $error_reporting_during_run = 0;
+
+			protected function run_php_codesniffer() {
+				$this->error_reporting_during_run = error_reporting();
+				echo json_encode( array( 'files' => array() ) );
+			}
+		};
+		$check_context             = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-review-phpcs-without-errors/load.php' );
+		$check_result              = new Check_Result( $check_context );
+		$original_error_reporting  = error_reporting();
+
+		try {
+			error_reporting( E_ALL );
+			$plugin_review_phpcs_check->run( $check_result );
+
+			$this->assertSame( 0, $plugin_review_phpcs_check->error_reporting_during_run & E_DEPRECATED );
+			$this->assertSame( E_ALL & ~E_DEPRECATED, $plugin_review_phpcs_check->error_reporting_during_run );
+			$this->assertSame( E_ALL, error_reporting() );
+		} finally {
+			error_reporting( $original_error_reporting );
+		}
+	}
+
+	public function test_run_throws_when_phpcs_report_is_not_valid_json() {
+		$plugin_review_phpcs_check = new class() extends Plugin_Review_PHPCS_Check {
+			protected function run_php_codesniffer() {
+				echo 'Deprecated: stray output before the JSON report.';
+				echo json_encode( array( 'files' => array() ) );
+			}
+		};
+		$check_context             = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-review-phpcs-without-errors/load.php' );
+		$check_result              = new Check_Result( $check_context );
+		$original_error_reporting  = error_reporting();
+
+		try {
+			error_reporting( E_ALL );
+
+			$this->expectException( Exception::class );
+			$this->expectExceptionMessage( 'PHP_CodeSniffer returned an invalid report.' );
+
+			try {
+				$plugin_review_phpcs_check->run( $check_result );
+			} finally {
+				$this->assertSame( E_ALL, error_reporting() );
+			}
+		} finally {
+			error_reporting( $original_error_reporting );
 		}
 	}
 }
