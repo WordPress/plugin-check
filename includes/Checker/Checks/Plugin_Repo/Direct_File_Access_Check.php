@@ -704,7 +704,16 @@ class Direct_File_Access_Check extends Abstract_File_Check {
 		}
 
 		foreach ( $expr->items as $item ) {
-			if ( null !== $item && null !== $item->value && ! $this->is_safe_expression( $item->value ) ) {
+			if ( null === $item ) {
+				continue;
+			}
+
+			// Array keys are expressions too: they run when the array is built.
+			if ( null !== $item->key && ! $this->is_safe_expression( $item->key ) ) {
+				return false;
+			}
+
+			if ( null !== $item->value && ! $this->is_safe_expression( $item->value ) ) {
 				return false;
 			}
 		}

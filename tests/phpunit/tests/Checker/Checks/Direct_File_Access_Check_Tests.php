@@ -55,6 +55,30 @@ class Direct_File_Access_Check_Tests extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'file-with-wpinc-guard.php', $errors );
 		$this->assertArrayNotHasKey( 'file-with-wpinc-or-exit.php', $errors );
 		$this->assertArrayNotHasKey( 'file-with-comments-before-guard.php', $errors );
+		$this->assertArrayNotHasKey( 'file-with-guard-and-array-key-call.php', $errors );
+	}
+
+	/**
+	 * Test that a function call in an array key position counts as executable code.
+	 *
+	 * Array keys are expressions and run when the array is built, so a call on
+	 * the left of the arrow is as unsafe as the same call on the right.
+	 */
+	public function test_run_flags_function_call_in_array_key() {
+		$check_context = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-direct-file-access-with-errors/load.php' );
+		$check_result  = new Check_Result( $check_context );
+
+		$check = new Direct_File_Access_Check();
+		$check->run( $check_result );
+
+		$errors = $check_result->get_errors();
+
+		$this->assertArrayHasKey( 'file-with-array-key-call.php', $errors );
+		$this->assertCount( 1, wp_list_filter( $errors['file-with-array-key-call.php'][0][0], array( 'code' => 'missing_direct_file_access_protection' ) ) );
+
+		// The same call in value position is flagged too.
+		$this->assertArrayHasKey( 'file-with-array-value-call.php', $errors );
+		$this->assertCount( 1, wp_list_filter( $errors['file-with-array-value-call.php'][0][0], array( 'code' => 'missing_direct_file_access_protection' ) ) );
 	}
 
 	/**
