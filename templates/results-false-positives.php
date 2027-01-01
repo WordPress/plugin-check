@@ -6,7 +6,7 @@
  */
 
 ?>
-<details class="plugin-check__false-positives">
+<details class="plugin-check__false-positives" <# if ( data.open ) { #>open<# } #>>
 	<summary>
 		<?php esc_html_e( 'Possible false positives', 'plugin-check' ); ?> ({{ data.count }})
 	</summary>

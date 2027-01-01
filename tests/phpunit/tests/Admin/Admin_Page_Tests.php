@@ -144,6 +144,22 @@ class Admin_Page_Tests extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_admin_footer_prints_result_templates() {
+		ob_start();
+		$this->admin_page->admin_footer();
+		$output = ob_get_clean();
+
+		foreach ( array( 'plugin-check-results-group', 'plugin-check-results-row', 'plugin-check-results-false-positives' ) as $template_id ) {
+			$this->assertMatchesRegularExpression(
+				'/<script[^>]*\\bid="tmpl-' . $template_id . '"[^>]*>/',
+				$output,
+				$template_id . ' template is missing.'
+			);
+		}
+
+		$this->assertSame( 3, substr_count( $output, 'type="text/template"' ) );
+	}
+
 	public function test_render_page_with_no_plugins() {
 		global $wp_object_cache;
 
