@@ -52,13 +52,13 @@ class Plugin_Review_PHPCS_Check_Tests extends WP_UnitTestCase {
 		$this->assertSame( 'Generic.Files.ByteOrderMark.Found', $errors['file-with-bom.php'][1][1][0]['code'] );
 
 		// There should not be WordPress.WP.AlternativeFunctions.json_encode_json_encode error on Line no 36 and column no at 18.
-		$this->assertCount( 0, wp_list_filter( $errors['load.php'][36][18], array( 'code' => 'WordPress.WP.AlternativeFunctions.json_encode_json_encode' ) ) );
+		$this->assertCount( 0, wp_list_filter( $errors['load.php'][36][18] ?? array(), array( 'code' => 'WordPress.WP.AlternativeFunctions.json_encode_json_encode' ) ) );
 
 		// There should not be WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents error on Line no 38 and column no 1.
-		$this->assertCount( 0, wp_list_filter( $errors['load.php'][38][1], array( 'code' => 'WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents' ) ) );
+		$this->assertCount( 0, wp_list_filter( $errors['load.php'][38][1] ?? array(), array( 'code' => 'WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents' ) ) );
 
 		// There should not be WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents error on Line no 39 and column no 1.
-		$this->assertCount( 0, wp_list_filter( $errors['load.php'][39][1], array( 'code' => 'WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents' ) ) );
+		$this->assertCount( 0, wp_list_filter( $errors['load.php'][39][1] ?? array(), array( 'code' => 'WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents' ) ) );
 
 		// Check for existing forbidden functions.
 		$forbidden_found = 'Generic.PHP.ForbiddenFunctions.Found';
@@ -231,6 +231,66 @@ class Plugin_Review_PHPCS_Check_Tests extends WP_UnitTestCase {
 			$this->assertSame( $original_error_handler, $current_error_handler );
 		} finally {
 			restore_error_handler();
+		}
+	}
+
+	public function test_run_excludes_deprecations_while_phpcs_runs() {
+		$plugin_review_phpcs_check = new class() extends Plugin_Review_PHPCS_Check {
+			public $error_reporting;
+
+			protected function run_php_codesniffer() {
+				$this->error_reporting = error_reporting();
+				echo '{"totals":{"errors":0,"warnings":0,"fixable":0},"files":{}}';
+			}
+		};
+		$check_context             = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-review-phpcs-without-errors/load.php' );
+		$check_result              = new Check_Result( $check_context );
+		$original_error_reporting  = error_reporting( E_ALL );
+
+		try {
+			$plugin_review_phpcs_check->run( $check_result );
+
+			$this->assertSame( E_ALL & ~E_DEPRECATED, $plugin_review_phpcs_check->error_reporting );
+			$this->assertSame( E_ALL, error_reporting() );
+		} finally {
+			error_reporting( $original_error_reporting );
+		}
+	}
+
+	public function test_run_restores_error_reporting_after_phpcs_runs() {
+		$plugin_review_phpcs_check = new Plugin_Review_PHPCS_Check();
+		$check_context             = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-review-phpcs-without-errors/load.php' );
+		$check_result              = new Check_Result( $check_context );
+		$original_error_reporting  = error_reporting( E_ALL );
+
+		try {
+			$plugin_review_phpcs_check->run( $check_result );
+
+			$this->assertSame( E_ALL, error_reporting() );
+		} finally {
+			error_reporting( $original_error_reporting );
+		}
+	}
+
+	public function test_run_restores_error_reporting_when_phpcs_throws() {
+		$plugin_review_phpcs_check = new class() extends Plugin_Review_PHPCS_Check {
+			protected function run_php_codesniffer() {
+				error_reporting( 0 );
+				throw new Exception( 'Test exception while PHP_CodeSniffer runs.' );
+			}
+		};
+		$check_context             = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-review-phpcs-without-errors/load.php' );
+		$check_result              = new Check_Result( $check_context );
+		$original_error_reporting  = error_reporting( E_ALL );
+
+		try {
+			$plugin_review_phpcs_check->run( $check_result );
+			$this->fail( 'Expected PHP_CodeSniffer to throw an exception.' );
+		} catch ( Exception $e ) {
+			$this->assertSame( 'Test exception while PHP_CodeSniffer runs.', $e->getMessage() );
+			$this->assertSame( E_ALL, error_reporting() );
+		} finally {
+			error_reporting( $original_error_reporting );
 		}
 	}
 }

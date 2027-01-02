@@ -127,11 +127,18 @@ class Trademarks_Check_Tests extends WP_UnitTestCase {
 	}
 
 	public function test_single_file_plugin_without_error_for_trademarks() {
+		$plugin_file      = WP_PLUGIN_DIR . '/single-file-plugin.php';
 		$trademarks_check = new Trademarks_Check();
-		$check_context    = new Check_Context( WP_PLUGIN_DIR . '/single-file-plugin.php' );
+		$check_context    = new Check_Context( $plugin_file );
 		$check_result     = new Check_Result( $check_context );
 
-		$trademarks_check->run( $check_result );
+		file_put_contents( $plugin_file, "<?php\n/**\n * Plugin Name: Example\n */\n" );
+
+		try {
+			$trademarks_check->run( $check_result );
+		} finally {
+			unlink( $plugin_file );
+		}
 
 		$errors   = $check_result->get_errors();
 		$warnings = $check_result->get_warnings();
