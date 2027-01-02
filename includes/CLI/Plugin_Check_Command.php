@@ -302,10 +302,11 @@ final class Plugin_Check_Command {
 			WP_CLI::error( $error->getMessage() );
 		}
 
-		$result = false;
+		$result                = false;
+		$runtime_checks_notice = '';
 		// Run checks against the plugin.
 		try {
-			$result = $runner->run();
+			$result = $runner->run( $runtime_checks_notice );
 		} catch ( Exception $error ) {
 			Plugin_Request_Utility::destroy_runner();
 
@@ -313,6 +314,10 @@ final class Plugin_Check_Command {
 		}
 
 		Plugin_Request_Utility::destroy_runner();
+
+		if ( '' !== $runtime_checks_notice ) {
+			WP_CLI::warning( $runtime_checks_notice );
+		}
 
 		// Get errors and warnings from the results.
 		$errors = array();

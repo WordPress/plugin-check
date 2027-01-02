@@ -30,6 +30,10 @@
 		return;
 	}
 
+	const runtimeNotice = document.getElementById(
+		'plugin-check__runtime-notice'
+	);
+
 	let aggregatedResults = createEmptyAggregatedResults();
 	let falsePositiveResults = createEmptyAggregatedResults();
 	let checksCompleted = false;
@@ -133,6 +137,10 @@
 		e.preventDefault();
 
 		resetResults();
+		if ( runtimeNotice ) {
+			runtimeNotice.querySelector( 'p' ).textContent = '';
+			runtimeNotice.hidden = true;
+		}
 		announce( defaultString( 'checkingPlugin' ) );
 		checkItButton.disabled = true;
 		pluginsList.disabled = true;
@@ -175,6 +183,12 @@
 		)
 			.then( ( data ) => {
 				currentChecks = data.checks;
+				if ( runtimeNotice && data.runtime_checks_notice ) {
+					runtimeNotice.querySelector( 'p' ).textContent =
+						data.runtime_checks_notice;
+					runtimeNotice.hidden = false;
+					announce( data.runtime_checks_notice );
+				}
 				return setUpEnvironment(
 					plugin,
 					currentChecks,

@@ -62,8 +62,13 @@ Feature: Test that the severity level in plugin check works.
       Long upgrade notice here. Lorem ipsum dolor sit amet, consectetur adipisicing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
       """
 
-    When I run the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity`
-    Then STDOUT should contain:
+    When I try the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity`
+    Then the return code should be 0
+    And STDERR should be:
+      """
+      Warning: Runtime checks cannot run because the selected plugin is inactive. Activate the plugin on a test site to run these checks.
+      """
+    And STDOUT should contain:
       """
       allow_unfiltered_uploads_detected,ERROR,7
       """
@@ -88,8 +93,13 @@ Feature: Test that the severity level in plugin check works.
       upgrade_notice_limit,WARNING,5
       """
 
-    When I run the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity --severity=7`
-    Then STDOUT should contain:
+    When I try the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity --severity=7`
+    Then the return code should be 0
+    And STDERR should be:
+      """
+      Warning: Runtime checks cannot run because the selected plugin is inactive. Activate the plugin on a test site to run these checks.
+      """
+    And STDOUT should contain:
       """
       allow_unfiltered_uploads_detected,ERROR,7
       """
@@ -114,8 +124,13 @@ Feature: Test that the severity level in plugin check works.
       upgrade_notice_limit,WARNING,5
       """
 
-    When I run the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity --severity=6`
-    Then STDOUT should contain:
+    When I try the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity --severity=6`
+    Then the return code should be 0
+    And STDERR should be:
+      """
+      Warning: Runtime checks cannot run because the selected plugin is inactive. Activate the plugin on a test site to run these checks.
+      """
+    And STDOUT should contain:
       """
       allow_unfiltered_uploads_detected,ERROR,7
       """
@@ -140,8 +155,13 @@ Feature: Test that the severity level in plugin check works.
       upgrade_notice_limit,WARNING,5
       """
 
-    When I run the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity --error-severity=6`
-    Then STDOUT should contain:
+    When I try the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity --error-severity=6`
+    Then the return code should be 0
+    And STDERR should be:
+      """
+      Warning: Runtime checks cannot run because the selected plugin is inactive. Activate the plugin on a test site to run these checks.
+      """
+    And STDOUT should contain:
       """
       allow_unfiltered_uploads_detected,ERROR,7
       """
@@ -166,8 +186,13 @@ Feature: Test that the severity level in plugin check works.
       upgrade_notice_limit,WARNING,5
       """
 
-    When I run the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity --warning-severity=7`
-    Then STDOUT should contain:
+    When I try the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity --warning-severity=7`
+    Then the return code should be 0
+    And STDERR should be:
+      """
+      Warning: Runtime checks cannot run because the selected plugin is inactive. Activate the plugin on a test site to run these checks.
+      """
+    And STDOUT should contain:
       """
       allow_unfiltered_uploads_detected,ERROR,7
       """
@@ -192,8 +217,13 @@ Feature: Test that the severity level in plugin check works.
       upgrade_notice_limit,WARNING,5
       """
 
-    When I run the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity --error-severity=7 --include-low-severity-errors`
-    Then STDOUT should contain:
+    When I try the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity --error-severity=7 --include-low-severity-errors`
+    Then the return code should be 0
+    And STDERR should be:
+      """
+      Warning: Runtime checks cannot run because the selected plugin is inactive. Activate the plugin on a test site to run these checks.
+      """
+    And STDOUT should contain:
       """
       allow_unfiltered_uploads_detected,ERROR,7
       """
@@ -206,8 +236,13 @@ Feature: Test that the severity level in plugin check works.
       WordPress.Security.EscapeOutput.OutputNotEscaped,ERROR_LOW_SEVERITY,5
       """
 
-    When I run the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity --warning-severity=7 --include-low-severity-warnings`
-    Then STDOUT should contain:
+    When I try the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity --warning-severity=7 --include-low-severity-warnings`
+    Then the return code should be 0
+    And STDERR should be:
+      """
+      Warning: Runtime checks cannot run because the selected plugin is inactive. Activate the plugin on a test site to run these checks.
+      """
+    And STDOUT should contain:
       """
       allow_unfiltered_uploads_detected,ERROR,7
       """
@@ -220,5 +255,10 @@ Feature: Test that the severity level in plugin check works.
       default_readme_text,ERROR,7
       """
 
-    When I run the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity --severity=10`
-    Then STDOUT should be empty
+    When I try the WP-CLI command `plugin check foo-bar-wp --format=csv --fields=code,type,severity --severity=10`
+    Then the return code should be 0
+    And STDERR should be:
+      """
+      Warning: Runtime checks cannot run because the selected plugin is inactive. Activate the plugin on a test site to run these checks.
+      """
+    And STDOUT should be empty

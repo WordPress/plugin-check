@@ -235,7 +235,8 @@ final class Admin_AJAX {
 			$runner->set_categories( $categories );
 			$runner->set_use_ai( $use_ai );
 
-			$checks_to_run = $runner->get_checks_to_run();
+			$runtime_checks_notice = '';
+			$checks_to_run         = $runner->get_checks_to_run( $runtime_checks_notice );
 		} catch ( Exception $error ) {
 			wp_send_json_error(
 				new WP_Error( 'invalid-checks', $error->getMessage() ),
@@ -243,11 +244,15 @@ final class Admin_AJAX {
 			);
 		}
 
-		wp_send_json_success(
-			array(
-				'checks' => array_keys( $checks_to_run ),
-			)
+		$response = array(
+			'checks' => array_keys( $checks_to_run ),
 		);
+
+		if ( '' !== $runtime_checks_notice ) {
+			$response['runtime_checks_notice'] = $runtime_checks_notice;
+		}
+
+		wp_send_json_success( $response );
 	}
 
 	/**
