@@ -44,6 +44,37 @@ class External_Admin_Menu_Links_Check_Tests extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Test that external URLs are detected when earlier arguments contain commas.
+	 */
+	public function test_detect_external_admin_menu_links_with_complex_arguments() {
+		$check_context = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-external-admin-menu-links-with-complex-arguments/load.php' );
+		$check_result  = new Check_Result( $check_context );
+
+		$check = new External_Admin_Menu_Links_Check();
+		$check->run( $check_result );
+
+		$errors = $check_result->get_errors();
+
+		$this->assertArrayHasKey( 'load.php', $errors );
+		$this->assertSame( array( 19, 27, 35, 43, 51 ), array_keys( $errors['load.php'] ) );
+		$this->assertSame( 5, $check_result->get_error_count() );
+	}
+
+	/**
+	 * Test that calls which only appear in comments and strings are not reported.
+	 */
+	public function test_allow_non_executable_menu_calls() {
+		$check_context = new Check_Context( UNIT_TESTS_PLUGIN_DIR . 'test-plugin-external-admin-menu-links-with-non-executable-calls/load.php' );
+		$check_result  = new Check_Result( $check_context );
+
+		$check = new External_Admin_Menu_Links_Check();
+		$check->run( $check_result );
+
+		$this->assertEmpty( $check_result->get_errors() );
+		$this->assertSame( 0, $check_result->get_error_count() );
+	}
+
+	/**
 	 * Test that internal slugs and external URLs in submenu functions do not trigger errors.
 	 */
 	public function test_no_errors_for_internal_admin_menu_links() {
