@@ -1,0 +1,14 @@
+{
+  "name": "plugin-check-admin-e2e",
+  "private": true,
+  "version": "0.0.0",
+  "engines": {
+    "node": ">=20.10.0"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1"
+  },
+  "scripts": {
+    "test": "node admin-e2e.cjs"
+  }
+}
